@@ -5,6 +5,7 @@ import { getPlayerBoxContacts, resolvePlayerBoxMovement, tryPlayerStep, syncBoxC
 import { getHeldCubeCollider, updateCubeCarry } from "./CubeCarrySystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
+import { updatePressurePlates } from "./PressurePlateSystem.ts";
 
 const cameraSpeed = 7;
 const maxStepHeight = 0.12;
@@ -183,5 +184,9 @@ export function updateGame(scene: Scene, dt: number) {
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
     }, interactRequested, dt);
     interactRequested = false;
+    updatePressurePlates(scene, {
+        min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
+        max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
+    }, dt);
     return cubeAction;
 }

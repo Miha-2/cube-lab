@@ -15,6 +15,8 @@ import { Primitive } from "../data/Primitive.ts";
 import { createTempTexture } from "../Utils.ts";
 import { SignalState } from "../components/SignalState.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
+import { PressurePlate } from "../components/PressurePlate.ts";
+import { SlidingDoor } from "../components/SlidingDoor.ts";
 
 /**
  * A glTF parser.
@@ -171,6 +173,12 @@ export class GLTFParser {
         const nodeEntity = new Entity();
         nodeEntity.name = nodeSpec.name ?? null;
         const extras = nodeSpec.extras;
+        if (typeof extras?.unpressed_local_z_m === "number" && typeof extras?.press_distance_m === "number") {
+            nodeEntity.addComponent(new PressurePlate());
+        }
+        if (typeof extras?.closed_local_x_m === "number" && typeof extras?.open_local_x_m === "number") {
+            nodeEntity.addComponent(new SlidingDoor(extras.closed_local_x_m, extras.open_local_x_m));
+        }
         if (typeof extras?.signal_id === "string" && extras.signal_id.trim()) {
             nodeEntity.addComponent(new SignalState(extras.signal_id.trim(),
                 typeof extras.signal_source === "string" ? extras.signal_source.trim() : "",

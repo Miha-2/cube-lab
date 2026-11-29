@@ -1,6 +1,7 @@
 import { mat4, vec3 } from "gl-matrix";
 import { BoxCollider } from "./components/BoxCollider.ts";
 import { Carryable } from "./components/Carryable.ts";
+import { PressurePlate } from "./components/PressurePlate.ts";
 import { Camera } from "./components/Camera.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Entity } from "./Entity.ts";
@@ -28,6 +29,8 @@ function addMapColliders(scene: Scene) {
         scene.addEntity(collider);
         // A collision proxy follows the visual part it is parented to in Blender.
         for (let owner = proxy.parent; owner; owner = owner.parent) {
+            const plate = owner.getComponent(PressurePlate);
+            if (plate) plate.collider = transform;
             const carryable = owner.getComponent(Carryable);
             if (carryable) {
                 carryable.collider = transform;
