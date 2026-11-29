@@ -6,6 +6,7 @@ import { getHeldCubeCollider, updateCubeCarry } from "./CubeCarrySystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updatePressurePlates } from "./PressurePlateSystem.ts";
+import { updateLever } from "./LeverSystem.ts";
 
 const cameraSpeed = 7;
 const maxStepHeight = 0.12;
@@ -179,14 +180,15 @@ export function updateGame(scene: Scene, dt: number) {
     updateCameraMovement(scene, transform, dt);
 
     const [x, y, z] = transform.location;
+    const leverAction = updateLever(scene, transform, interactRequested);
     const cubeAction = updateCubeCarry(scene, transform, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
-    }, interactRequested, dt);
+    }, interactRequested && !leverAction, dt);
     interactRequested = false;
     updatePressurePlates(scene, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
     }, dt);
-    return cubeAction;
+    return leverAction ?? cubeAction;
 }

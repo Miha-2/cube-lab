@@ -13,6 +13,7 @@ import { createStarterScene } from "./StarterScene.ts";
 import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
 import { initializeCameraControls, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
+import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 
 
 // ------ Create sample scene ------ //
@@ -96,7 +97,8 @@ let lastCubeAction: ReturnType<typeof updateGame>;
 
 function updateInteractionHint(cubeAction: ReturnType<typeof updateGame>) {
     if (!interactionHint || !interactionAction) return;
-    const cubeCollider = getCubeInteractionTarget(scene);
+    const cubeCollider = cubeAction === "leverOn" || cubeAction === "leverOff"
+        ? getLeverInteractionTarget(scene) : getCubeInteractionTarget(scene);
     const view = renderCameraTransform?.viewMatrix;
     if (!cubeAction || !cubeCollider || !renderCamera || !view) {
         interactionHint.hidden = true;
@@ -134,7 +136,8 @@ function updateInteractionHint(cubeAction: ReturnType<typeof updateGame>) {
     interactionHint.style.left = `${rect.left + (center + 1) * rect.width / 2}px`;
     interactionHint.style.top = `${rect.top + (1 - top) * rect.height / 2}px`;
     if (cubeAction !== lastCubeAction) {
-        interactionAction.textContent = cubeAction === "drop" ? "Odloži" : "Poberi";
+        interactionAction.textContent = cubeAction === "leverOn" ? "Vklopi ročico"
+            : cubeAction === "leverOff" ? "Izklopi ročico" : cubeAction === "drop" ? "Odloži" : "Poberi";
         lastCubeAction = cubeAction;
     }
     interactionHint.hidden = false;

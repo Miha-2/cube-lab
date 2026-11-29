@@ -19,7 +19,8 @@
     "updates": "ncu",
     "update": "ncu --interactive",
     "test:signals": "npm run build && node tests/signal-states.mjs",
-    "test:pressure-plate": "npm run build && node tests/pressure-plate.mjs"
+    "test:pressure-plate": "npm run build && node tests/pressure-plate.mjs",
+    "test:lever": "npm run build && node tests/lever.mjs"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

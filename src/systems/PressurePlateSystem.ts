@@ -45,7 +45,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
         const duration = active ? 0.6 : 0.12;
         const step = Math.abs(panel.openX - panel.closedX) * Math.max(0, dt) / duration;
         const [x, y, z] = transform.location;
-        const nextX = x + Math.sign(target - x) * Math.min(Math.abs(target - x), step);
+        const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
         if (nextX !== x) transform.location = [nextX, y, z];
     }
     computeTransforms(scene);

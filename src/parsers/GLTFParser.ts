@@ -17,6 +17,7 @@ import { SignalState } from "../components/SignalState.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
 import { PressurePlate } from "../components/PressurePlate.ts";
 import { SlidingDoor } from "../components/SlidingDoor.ts";
+import { Lever } from "../components/Lever.ts";
 
 /**
  * A glTF parser.
@@ -173,6 +174,9 @@ export class GLTFParser {
         const nodeEntity = new Entity();
         nodeEntity.name = nodeSpec.name ?? null;
         const extras = nodeSpec.extras;
+        if (Array.isArray(extras?.limits_degrees) && typeof extras?.length_including_handle_m === "number") {
+            nodeEntity.addComponent(new Lever());
+        }
         if (typeof extras?.unpressed_local_z_m === "number" && typeof extras?.press_distance_m === "number") {
             nodeEntity.addComponent(new PressurePlate());
         }
