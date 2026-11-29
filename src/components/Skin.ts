@@ -2,10 +2,8 @@ import type { mat4 } from "gl-matrix";
 import type { Component } from "../Component.ts";
 import type { Entity } from "../Entity.ts";
 
-/**
- * This defines the skeleton on the mesh
- * that can be animated.
- */
+// This defines the skeleton on the mesh
+// that can be animated.
 export class Skin implements Component {
     joints: Entity[];   // bones of the skeleton
     inverseBindMatrices: mat4[];    // transforms mesh coordinates to the space of the bones

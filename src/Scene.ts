@@ -1,7 +1,7 @@
 import type { Entity } from "./Entity.ts";
 import type { ComponentConstructor } from "./Utils.ts";
 
-/** The scene containing all entities. */
+// The scene containing all entities.
 export class Scene {
     private _entities: Entity[] = [];
 
@@ -9,18 +9,14 @@ export class Scene {
         return this._entities;
     }
 
-    /**
-     * Adds entity to the scene.
-     * @param entity Entity object to add to the scene
-     */
+    // Adds entity to the scene.
+    // entity: Entity object to add to the scene
     addEntity(entity: Entity) {
         this._entities.push(entity);
     }
 
-    /**
-     * Removes the entity from the scene.
-     * @param entity Entity object to remove from the scene
-     */
+    // Removes the entity from the scene.
+    // entity: Entity object to remove from the scene
     removeEntity(entity: Entity) {
         let i = this._entities.indexOf(entity);
         if (i !== -1) {
@@ -28,11 +24,9 @@ export class Scene {
         }
     }
 
-    /**
-     * Retrieves all entities containing the specific component. Usage: getEntitiesByComponent(Camera).
-     * @param componentType The constructor of a specific component, e.g., Camera, Mesh, ...
-     * @returns List of entities
-     */
+    // Retrieves all entities containing the specific component. Usage: getEntitiesByComponent(Camera).
+    // componentType: The constructor of a specific component, e.g., Camera, Mesh, ...
+    // Returns List of entities
     getEntitiesByComponent(componentType: ComponentConstructor): Entity[] {
         const entities = [];
         for (const entity of this._entities) {
@@ -43,11 +37,9 @@ export class Scene {
         return entities;
     }
 
-    /**
-     * Retrieves the entity with the given name if it exists. May return null otherwise.
-     * @param name name of the entity
-     * @returns the entity or null
-     */
+    // Retrieves the entity with the given name if it exists. May return null otherwise.
+    // name: name of the entity
+    // Returns the entity or null
     getEntityByName(name: string) {
         for (const entity of this._entities) {
             if (entity.name === name) {

@@ -8,37 +8,29 @@ function clamp(value: number, min: number, max: number) {
 }
 
 
-/**
- * Interpolation of values between keyframes.
- */
+// Interpolation of values between keyframes.
 export enum KeyframeInterpolation {
     Constant,
     Linear,
     CubicSpline
 }
 
-/**
- * Which property is being animated.
- */
+// Which property is being animated.
 export enum KeyframeTarget {
     Translation,
     Rotation,
     Scale
 }
 
-/**
- * A keyframe stores a specific value at a specific time,
- * thus creating change in values through the timeline.
- */
+// A keyframe stores a specific value at a specific time,
+// thus creating change in values through the timeline.
 export type Keyframe = {
     time: number;       // in seconds
     value: vec3 | quat; // can be vector or quaternion, since we have translation/scale/rotation
 };
 
-/**
- * An animation channel. Holds the keyframes of a specific
- * value animation, its interpolation, and what property should be animated.
- */
+// An animation channel. Holds the keyframes of a specific
+// value animation, its interpolation, and what property should be animated.
 export class KeyframeAnimationChannel {
     interpolation: KeyframeInterpolation;
     target: KeyframeTarget;
@@ -59,12 +51,10 @@ export class KeyframeAnimationChannel {
         keyframes.sort((a, b) => a.time - b.time);
     }
 
-    /**
-     * Finds the last keyframe before current animation time.
-     * This and the next keyframe can then be used to compute
-     * new animation value.
-     * @param passedTime Current time in animation, in seconds
-     */
+    // Finds the last keyframe before current animation time.
+    // This and the next keyframe can then be used to compute
+    // new animation value.
+    // passedTime: Current time in animation, in seconds
     _findKeyframe(passedTime: number) {
         // POSSIBLE CHALLENGE: There is surely a more efficient
         // way to get the keyframe interval for current time ... ;)
@@ -78,15 +68,13 @@ export class KeyframeAnimationChannel {
         this.keyframeIndex = this.keyframes.length - 1;
     }
 
-    /**
-     * Computes the animated value for the current time.
-     * 
-     * NOTE: Currently, only linear interpolation is supported!
-     * If you need other types of interpolation, you will need to
-     * implement them yourselves.
-     * @param entity The entity to update the value of
-     * @param passedTime Current time in animation, in seconds
-     */
+    // Computes the animated value for the current time.
+    //
+    // NOTE: Currently, only linear interpolation is supported!
+    // If you need other types of interpolation, you will need to
+    // implement them yourselves.
+    // entity: The entity to update the value of
+    // passedTime: Current time in animation, in seconds
     update(entity: Entity, passedTime: number) {
         if (this.keyframes.length === 0) {
             return;
@@ -126,9 +114,7 @@ export class KeyframeAnimationChannel {
     }
 }
 
-/**
- * 
- */
+
 export class KeyframeAnimation implements Component {
     name: string;
     channels: KeyframeAnimationChannel[];
@@ -162,31 +148,23 @@ export class KeyframeAnimation implements Component {
         }
     }
 
-    /**
-     * Plays the entire animation.
-     */
+    // Plays the entire animation.
     play() {
         this.isPaused = false;
     }
 
-    /**
-     * Pauses the animation.
-     */
+    // Pauses the animation.
     pause() {
         this.isPaused = true;
     }
 
-    /**
-     * Resets the animation to the beginning.
-     */
+    // Resets the animation to the beginning.
     reset() {
         this.passedTime = 0;
     }
 
-    /**
-     * Updates the animated data based on passed time.
-     * @param dt Time duration from previous frame to this one, in seconds
-     */
+    // Updates the animated data based on passed time.
+    // dt: Time duration from previous frame to this one, in seconds
     update(dt: number, entity: Entity) {
         if (this.isPaused) {
             return;
@@ -204,10 +182,8 @@ export class KeyframeAnimation implements Component {
     }
 }
 
-/**
- * The component that handles the keyframed animations of the entity.
- * Currently only supports animation of {@link Transform} properties.
- */
+// The component that handles the keyframed animations of the entity.
+// Currently only supports animation of Transform properties.
 export class KeyframeAnimations implements Component {
     animations: Map<string, KeyframeAnimation>;
     entity: Entity;
@@ -217,46 +193,36 @@ export class KeyframeAnimations implements Component {
         this.entity = entity;
     }
 
-    /**
-     * Adds a keyframed animation into animation pool.
-     * The animation is stored under its name.
-     * @param animation keyframed animation
-     */
+    // Adds a keyframed animation into animation pool.
+    // The animation is stored under its name.
+    // animation: keyframed animation
     addAnimation(animation: KeyframeAnimation) {
         this.animations.set(animation.name, animation);
     }
 
-    /**
-     * Plays an animation. The animation should be
-     * specified by its name.
-     * @param name name of the animation
-     */
+    // Plays an animation. The animation should be
+    // specified by its name.
+    // name: name of the animation
     playAnimation(name: string) {
         this.animations.get(name)?.play();
     }
 
-    /**
-     * Pauses an animation. The animation should be
-     * specified by its name.
-     * @param name name of the animation
-     */
+    // Pauses an animation. The animation should be
+    // specified by its name.
+    // name: name of the animation
     pauseAnimation(name: string) {
         this.animations.get(name)?.pause();
     }
 
-    /**
-     * Resets an animation to the beginning.
-     * The animation should be specified by its name.
-     * @param name name of the animation
-     */
+    // Resets an animation to the beginning.
+    // The animation should be specified by its name.
+    // name: name of the animation
     resetAnimation(name: string) {
         this.animations.get(name)?.reset();
     }
 
-    /**
-     * Updates all active animations.
-     * @param dt time difference from the last frame
-     */
+    // Updates all active animations.
+    // dt: time difference from the last frame
     update(dt: number) {
         for (const animation of this.animations.values()) {
             animation.update(dt, this.entity);

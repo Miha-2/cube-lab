@@ -21,6 +21,7 @@ function getSignals(scene: Scene) {
     return signals;
 }
 
+// Connections inherit their source state. The current path detects loops in a chain.
 function resolveActive(signal: SignalState, signals: Map<string, SignalState>, path = new Set<string>()): boolean {
     if (path.has(signal.id)) throw Error(`Signal connection cycle at ${signal.id}`);
     if (!signal.source) return signal.active;
@@ -44,7 +45,7 @@ export function getEntitySignal(scene: Scene, entity: Entity) {
     return signal ? resolveActive(signal, getSignals(scene)) : false;
 }
 
-/** Call from pressure-plate, lever, keypad, or door logic when its state changes. */
+// Call from pressure-plate, lever, keypad, or door logic when its state changes.
 export function setSignalActive(scene: Scene, id: string, active: boolean) {
     const signal = getSignals(scene).get(id);
     if (!signal) throw Error(`Unknown signal_id: ${id}`);
@@ -53,7 +54,7 @@ export function setSignalActive(scene: Scene, id: string, active: boolean) {
     updateSignalIndicators(scene);
 }
 
-/** Run before GPU buffer creation and each frame; only changed indicators are uploaded. */
+// Run before GPU buffer creation and each frame; only changed indicators are uploaded.
 export function updateSignalIndicators(scene: Scene) {
     const signals = getSignals(scene);
     const states = new Map<SignalState, boolean>();

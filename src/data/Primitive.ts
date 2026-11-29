@@ -1,12 +1,10 @@
 import type { Material } from "./Material.ts";
 
 
-/**
- * The smallest unit of the model.
- * Mesh is composed of primitives.
- * Each primitive has its own material
- * and stores all GPU buffer data as well.
- */
+// The smallest unit of the model.
+// Mesh is composed of primitives.
+// Each primitive has its own material
+// and stores all GPU buffer data as well.
 export class Primitive {
     vertices: Float32Array;
     indices: Uint32Array | Uint16Array;

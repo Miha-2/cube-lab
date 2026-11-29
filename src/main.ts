@@ -16,12 +16,12 @@ import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 
 
-// ------ Create sample scene ------ //
+// Create sample scene
 
 const scene = await createStarterScene();
 
 
-// ------ Initalize GPU/Rendering specific interfaces ------ //
+// Initalize GPU/Rendering specific interfaces
 
 if (!navigator.gpu) {
     throw Error("WebGPU not supported in this browser!");
@@ -43,17 +43,17 @@ if (!canvas) {
 const renderState = new RenderState(gpuDevice, canvas);
 
 
-// ------ Create and write all buffers ------ //
+// Create and write all buffers
 
 createBuffers(renderState, scene);
 
 
-// ------ Prepare pipelines ------ //
+// Prepare pipelines
 
 await prepareRendering(renderState, scene);
 
 
-// ------ Events ------ //
+// Events
 
 initializeCameraControls(canvas);
 
@@ -84,7 +84,7 @@ window.addEventListener('resize', (_) => resize());
 resize();
 
 
-// ------ Start game loop ------ //
+// Start game loop
 
 const interactionHint = document.getElementById("interaction-hint");
 const interactionAction = document.getElementById("interaction-action");

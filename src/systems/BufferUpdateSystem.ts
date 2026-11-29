@@ -112,13 +112,11 @@ export function _writeMaterialBuffer(state: RenderState, entity: Entity) {
     }
 }
 
-/**
- * The system that writes the data to the GPU buffers of the scene.
- * Only camera buffers, transform buffers, and skin buffers are
- * written by default.
- * @param state the render state
- * @param scene the current scene
- */
+// The system that writes the data to the GPU buffers of the scene.
+// Only camera buffers, transform buffers, and skin buffers are
+// written by default.
+// state: the render state
+// scene: the current scene
 export function updateBuffers(state: RenderState, scene: Scene) {
     // We only update buffers that likely change every frame.
     // Change if your buffer update requirements are different.

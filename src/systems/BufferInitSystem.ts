@@ -89,12 +89,10 @@ function createMateralBuffer(state: RenderState, material: Material) {
     }
 }
 
-/**
- * A system that creates all GPU buffers for the scene.
- * The system also writes initial data to the buffers.
- * @param state render state instance
- * @param scene current scene
- */
+// A system that creates all GPU buffers for the scene.
+// The system also writes initial data to the buffers.
+// state: render state instance
+// scene: current scene
 export function createBuffers(state: RenderState, scene: Scene) {
     for (const entity of scene.entities) {
         _createCameraBuffers(state, entity);

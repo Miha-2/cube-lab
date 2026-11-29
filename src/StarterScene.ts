@@ -18,6 +18,7 @@ function addMapColliders(scene: Scene) {
         throw Error("The map has no collision boxes. Re-export map.blend with Custom Properties enabled.");
     }
     for (const proxy of proxies) {
+        // Keep the authored transform in the Blender hierarchy and resolve physics in world space.
         const box = proxy.getComponent(BoxCollider)!;
         box.source = proxy.getComponent(Transform)!;
         proxy.removeComponent(BoxCollider);
@@ -58,6 +59,7 @@ export async function createStarterScene() {
 
     const spawn = scene.getEntityByName("R01_PlayerSpawn")?.getComponent(Transform);
     if (!spawn) throw Error("The map is missing its R01_PlayerSpawn marker.");
+    // The spawn marker sits at foot level.
     const spawnPosition = mat4.getTranslation(vec3.create(), spawn.worldMatrix);
     spawnPosition[1] += playerEyeHeight;
     const camera = new Entity();

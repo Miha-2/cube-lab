@@ -6,12 +6,10 @@ import type { RenderState } from "../RenderState.ts";
 import type { Scene } from "../Scene.ts";
 
 
-/**
- * A system that prepares the render state for rendering.
- * Prepares textures and renderers.
- * @param state render state
- * @param scene current scene
- */
+// A system that prepares the render state for rendering.
+// Prepares textures and renderers.
+// state: render state
+// scene: current scene
 export async function prepareRendering(state: RenderState, scene: Scene) {
     console.log("Preparing textures...");
 

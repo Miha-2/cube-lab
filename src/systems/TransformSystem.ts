@@ -37,11 +37,9 @@ function _computeTransformForEntity(entity: Entity, alreadyComputed: Set<Entity>
 }
 
 
-/**
- * A system that computes all global transformations
- * in the scene.
- * @param scene the scene 
- */
+// A system that computes all global transformations
+// in the scene.
+// scene: the scene
 export function computeTransforms(scene: Scene) {
     const alreadyComputed: Set<Entity> = new Set();
     for (const entity of scene.entities) {

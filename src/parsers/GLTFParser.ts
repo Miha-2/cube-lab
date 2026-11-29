@@ -19,10 +19,8 @@ import { PressurePlate } from "../components/PressurePlate.ts";
 import { SlidingDoor } from "../components/SlidingDoor.ts";
 import { Lever } from "../components/Lever.ts";
 
-/**
- * A glTF parser.
- * See the glTF format specification for detailed workings of the format.
- */
+// A glTF parser.
+// See the glTF format specification for detailed workings of the format.
 export class GLTFParser {
     data: GlTF;                     // the parsed JSON data
     buffers: Uint8Array[] = [];     // all glTF buffers
@@ -61,21 +59,17 @@ export class GLTFParser {
         this.accessors.clear();
     }
 
-    /**
-     * Loads JSON file (.gltf).
-     * @param content text contents of the glTF spec file
-     * @param rootDirectory the disk directory where the .gltf file is located (used for buffer/texture loading)
-     */
+    // Loads JSON file (.gltf).
+    // content: text contents of the glTF spec file
+    // rootDirectory: the disk directory where the .gltf file is located (used for buffer/texture loading)
     async setJson(content: string, rootDirectory: string) {
         this.clearCache();
         this.data = JSON.parse(content);
         this.rootDirectory = rootDirectory;
     }
 
-    /**
-     * Loads the binary glTF (.glb).
-     * @param content binary contents of the file
-     */
+    // Loads the binary glTF (.glb).
+    // content: binary contents of the file
     async setBinary(content: Uint8Array) {    
         this.clearCache();   
         const dataView = new DataView(content.buffer, content.byteOffset, content.byteLength);
@@ -123,11 +117,9 @@ export class GLTFParser {
         this.buffers = binaryChunks;
     }
 
-    /**
-     * Parses a specified scene from the glTF file.
-     * @param index index of the scene in the glTF file
-     * @returns a {@link Scene} object if it exists
-     */
+    // Parses a specified scene from the glTF file.
+    // index: index of the scene in the glTF file
+    // Returns a Scene object if it exists
     async parseScene(index: number) {
         if (!this.data.scenes) {
             return null;
@@ -189,6 +181,7 @@ export class GLTFParser {
                 extras.signal_active === true));
         }
 
+        // Collision proxies need their transforms and hierarchy, but no renderable mesh.
         const collisionOnly = nodeSpec.extras?.collision_type === "box";
         if (collisionOnly) nodeEntity.addComponent(new BoxCollider());
         if (nodeSpec.mesh !== undefined && !collisionOnly) {

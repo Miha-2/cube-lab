@@ -102,6 +102,7 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         direct += light.colorInvRangeSquared.rgb * (diffuse * light.positionIntensity.w * rangeFactor / safeDistanceSquared);
     }
     let color = base.rgb * (vec3f(0.05) + direct * 0.22) + material.emission.rgb * 1.1;
+    // Compress bright colors with one factor so their RGB ratios stay intact.
     let peak = max(color.r, max(color.g, color.b));
     return vec4f(color / (1.0 + peak), base.a);
 }

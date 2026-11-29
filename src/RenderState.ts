@@ -1,18 +1,14 @@
 import type { LitRenderer } from "./renderers/LitRenderer.ts";
 
 
-/**
- * A bundle of render texture and its view, used for texture storage.
- */
+// A bundle of render texture and its view, used for texture storage.
 export interface RenderTexture {
     texture: GPUTexture;
     view: GPUTextureView;
 }
 
 
-/**
- * A structure that stores rendering data and interfaces.
- */
+// A structure that stores rendering data and interfaces.
 export class RenderState {
     device: GPUDevice;
 
@@ -77,11 +73,9 @@ export class RenderState {
         });
     }
 
-    /**
-     * Creates and stores a new texture from existing image.
-     * Also creates the corresponding texture view.
-     * @param image An image to store into texture
-     */
+    // Creates and stores a new texture from existing image.
+    // Also creates the corresponding texture view.
+    // image: An image to store into texture
     createImageTexture(image: ImageBitmap) {
         if (this.imageTextures.has(image)) {
             return;
@@ -101,23 +95,19 @@ export class RenderState {
         );
     }
 
-    /**
-     * Retrieves the GPU texture that holds the provided image.
-     * The function may return `undefined` if the texture
-     * was not yet created for the provided image.
-     * @param image An image to find the GPU texture for
-     * @returns Texture and its view, if they exist for the image (of type {@link RenderTexture})
-     */
+    // Retrieves the GPU texture that holds the provided image.
+    // The function may return `undefined` if the texture
+    // was not yet created for the provided image.
+    // image: An image to find the GPU texture for
+    // Returns Texture and its view, if they exist for the image (of type RenderTexture)
     getMaterialTexture(image: ImageBitmap): RenderTexture | undefined {
         return this.imageTextures.get(image);
     }
 
-    /**
-     * Updates the canvas specific textures (e.g., canvas texture,
-     * depth texture), and reconfigures the canvas context.
-     * @param width Canvas width
-     * @param height Canvas height
-     */
+    // Updates the canvas specific textures (e.g., canvas texture,
+    // depth texture), and reconfigures the canvas context.
+    // width: Canvas width
+    // height: Canvas height
     updateRenderTextureSizes(width: number, height: number) {
         this.sceneDepthTexture.texture.destroy();
 

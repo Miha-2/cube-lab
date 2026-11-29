@@ -11,9 +11,7 @@ import shaderCode from "../shaders/Lit.wgsl?raw";
 
 const pointLightFloatCount = 8;
 
-/**
- * Renders textured objects with ambient and point lighting.
- */
+// Renders textured objects with ambient and point lighting.
 export class LitRenderer {
     private readonly device: GPUDevice;
     private readonly cameraBuffer: GPUBuffer;
@@ -306,11 +304,9 @@ export class LitRenderer {
         return bindGroup;
     }
 
-    /**
-     * Renders the scene in the given render pass
-     * @param pass render pass to draw in
-     * @param scene the scene to render
-     */
+    // Renders the scene in the given render pass
+    // pass: render pass to draw in
+    // scene: the scene to render
     render(pass: GPURenderPassEncoder, scene: Scene) {
         pass.setBindGroup(0, this.updatePointLights(scene));
         for (const entity of scene.entities) {

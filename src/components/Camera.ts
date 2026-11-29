@@ -1,14 +1,12 @@
 import { mat4 } from "gl-matrix";
 import type { Component } from "../Component.ts";
 
-/**
- * A camera component. Stores projection transformations
- * and camera's GPU buffer. See getters and setters to
- * find out how changes in projection are handled.
- * 
- * NOTE: Currently only supports perspective projection!
- * Extend yourselves if you need orthographic camera.
- */
+// A camera component. Stores projection transformations
+// and camera's GPU buffer. See getters and setters to
+// find out how changes in projection are handled.
+//
+// NOTE: Currently only supports perspective projection!
+// Extend yourselves if you need orthographic camera.
 export class Camera implements Component {
     private _aspect: number;    // aspect=width/height (of viewing plane)
     private _fovy: number;      // vertical field of view angle (in radians)

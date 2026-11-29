@@ -2,10 +2,8 @@ import type { Component } from "../Component.ts";
 import type { Entity } from "../Entity.ts";
 
 
-/**
- * The type that defines what kind of functions
- * are allowed as procedural animations.
- */
+// The type that defines what kind of functions
+// are allowed as procedural animations.
 type ProceduralAnimationFunction = {
     (
         entity: Entity,         // the entity to animate
@@ -16,11 +14,9 @@ type ProceduralAnimationFunction = {
 };
 
 
-/**
- * The channel of procedural animation,
- * holding a specific animation function
- * and other animation properties.
- */
+// The channel of procedural animation,
+// holding a specific animation function
+// and other animation properties.
 export class ProceduralAnimationChannel {
     animation: ProceduralAnimationFunction;
     duration: number;
@@ -40,25 +36,19 @@ export class ProceduralAnimationChannel {
         this.isPaused = true;
     }
 
-    /**
-     * Plays/resumes the animation.
-     */
+    // Plays/resumes the animation.
     play() {
         this.isPaused = false;
     }
 
-    /**
-     * Pauses the animation.
-     */
+    // Pauses the animation.
     pause() {
         this.isPaused = true;
     }
 
-    /**
-     * Updates the animation.
-     * @param entity The entity to animate
-     * @param dt Duration between previous and current frame (in seconds)
-     */
+    // Updates the animation.
+    // entity: The entity to animate
+    // dt: Duration between previous and current frame (in seconds)
     update(entity: Entity, dt: number) {
         if (this.isPaused) {
             return;
@@ -78,9 +68,7 @@ export class ProceduralAnimationChannel {
 }
 
 
-/**
- * A component for procedural animation of entities.
- */
+// A component for procedural animation of entities.
 export class ProceduralAnimation implements Component {
     channels: ProceduralAnimationChannel[];
     entity: Entity;

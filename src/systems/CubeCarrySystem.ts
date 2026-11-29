@@ -32,6 +32,7 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
     const forward = vec3.subtract(vec3.create(), camera.target, camera.location);
     vec3.normalize(forward, forward);
 
+    // Pick the closest cube hit by the reticle ray, with solid boxes blocking that ray.
     let candidate: Entity | undefined;
     let nearest = pickupReach;
     if (!state.held) {
@@ -94,6 +95,7 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
         collider.location = next;
         const parent = entity.parent?.getComponent(Transform);
         if (parent) {
+            // Convert the world-space collider displacement to the mesh parent's local space.
             const inverse = mat4.invert(mat4.create(), parent.worldMatrix);
             if (inverse) vec3.transformMat3(offset, offset, mat3.fromMat4(mat3.create(), inverse));
         }

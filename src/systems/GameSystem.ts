@@ -138,6 +138,7 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     const next = vec3.scaleAndAdd([0, 0, 0], location, forward, forwardInput * step);
     vec3.scaleAndAdd(next, next, right, rightInput * step);
 
+    // A held cube can block movement, but cannot support the player's feet.
     const heldCollider = getHeldCubeCollider(scene);
     const boxes = getPlayerBoxContacts(scene, location, playerEyeHeight, playerHalfWidth, headClearance, heldCollider);
     const slopeLimit = maxWalkableSlope + 1e-6;
@@ -150,6 +151,7 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
         vec3.scaleAndAdd(next, location, downhill, slideSpeed * dt);
     }
 
+    // Keep the original destination so a blocked walk can be retried from a higher position.
     const desired = grounded && verticalVelocity === 0 && !jumpRequested ? vec3.copy([0, 0, 0], next) : null;
     const surfaces = resolvePlayerBoxMovement(boxes, location, next);
     const stepped = desired && (desired[0] !== next[0] || desired[2] !== next[2])
@@ -168,7 +170,7 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     transform.target = vec3.add([0, 0, 0], transform.target, offset);
 }
 
-/** Updates game logic once per frame. Delta time is in seconds. */
+// Updates game logic once per frame. Delta time is in seconds.
 export function updateGame(scene: Scene, dt: number) {
     updateSignalIndicators(scene);
     computeTransforms(scene);
@@ -180,6 +182,7 @@ export function updateGame(scene: Scene, dt: number) {
     updateCameraMovement(scene, transform, dt);
 
     const [x, y, z] = transform.location;
+    // One E press goes to the lever or the cube, in that order.
     const leverAction = updateLever(scene, transform, interactRequested);
     const cubeAction = updateCubeCarry(scene, transform, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],

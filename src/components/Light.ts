@@ -1,9 +1,7 @@
 import { vec3 } from "gl-matrix";
 import type { Component } from "../Component.ts";
 
-/**
- * Type of punctual light.
- */
+// Type of punctual light.
 export enum LightType {
     Point,
     Directional,
@@ -11,10 +9,8 @@ export enum LightType {
 }
 
 
-/**
- * A component representing punctual light:
- * point light, spot light, or directional light (sun).
- */
+// A component representing punctual light:
+// point light, spot light, or directional light (sun).
 export class Light implements Component {
     private _color: vec3 = vec3.fromValues(1.0, 1.0, 1.0);
     private _intensity: number = 1.0;

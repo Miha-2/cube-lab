@@ -10,7 +10,7 @@ type Interval = [min: number, max: number];
 type BoxPlane = [normalY: number, normalZ: number, limit: number];
 export type BoxBounds = { min: vec3; max: vec3 };
 
-/** Keep world-space physics boxes aligned with their Blender proxy hierarchies. */
+// Keep world-space physics boxes aligned with their Blender proxy hierarchies.
 export function syncBoxColliders(scene: Scene) {
     for (const entity of scene.getEntitiesByComponent(BoxCollider)) {
         const source = entity.getComponent(BoxCollider)!.source;
@@ -31,7 +31,7 @@ export function syncBoxColliders(scene: Scene) {
     }
 }
 
-/** World-aligned bounds for sweeping a movable box against the scene. */
+// World-aligned bounds for sweeping a movable box against the scene.
 export function getWorldBoxBounds(transform: Transform): BoxBounds {
     const x = vec3.transformQuat([0, 0, 0], [transform.scale[0], 0, 0], transform.rotation);
     const y = vec3.transformQuat([0, 0, 0], [0, transform.scale[1], 0], transform.rotation);
@@ -47,7 +47,7 @@ export function getWorldBoxBounds(transform: Transform): BoxBounds {
     };
 }
 
-/** First contact for an origin outside the box moving along a unit direction. */
+// First contact for an origin outside the box moving along a unit direction.
 export function getBoxHitDistance(origin: vec3, direction: vec3, { min, max }: BoxBounds, reach: number) {
     let entry = -Infinity;
     let exit = Infinity;
@@ -183,7 +183,7 @@ export function getPlayerBoxContacts(
     return boxes;
 }
 
-/** Clips the horizontal position and finds the nearest surfaces below and above it. */
+// Clips the horizontal position and finds the nearest surfaces below and above it.
 export function resolvePlayerBoxMovement(boxes: BoxContact[], location: vec3, next: vec3) {
     for (const box of boxes) {
         const horizontalSection = getBoxSection(box.planes, 1, location[1] - box.center[1]);

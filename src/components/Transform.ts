@@ -1,20 +1,16 @@
 import { mat4, quat, vec3 } from "gl-matrix";
 import type { Component } from "../Component.ts";
 
-/**
- * The transform type specifies how the attributes
- * of the Transform component are interpreted.
- * LookAt is sometimes used with camera and
- * its local matrix is actually an inverse!
- */
+// The transform type specifies how the attributes
+// of the Transform component are interpreted.
+// LookAt is sometimes used with camera and
+// its local matrix is actually an inverse!
 export enum TransformType {
     Free,   // Uses _location, _rotation, and _scale to construct a transform
     LookAt  // Uses _location, _target, and _up to construct a matrix that points towards the target
 }
 
-/**
- * A transformation component.
- */
+// A transformation component.
 export class Transform implements Component {
     transformType: TransformType;
     

@@ -8,18 +8,14 @@ import { Primitive } from "./data/Primitive.ts";
 
 
 
-/**
- * This is an auxiliary type needed in some function inputs that require
- * passing component types, e.g. Scene.getEntitiesByComponent
- */
+// This is an auxiliary type needed in some function inputs that require
+// passing component types, e.g. Scene.getEntitiesByComponent
 export type ComponentConstructor<T extends Component = Component> = new (...args: any[]) => T;
 export type MaterialConstructor<T extends Material = Material> = new (...args: any[]) => T;
 
 
-/**
- * Creates a cube entity.
- * @returns An entity with mesh and transform
- */
+// Creates a cube entity.
+// Returns An entity with mesh and transform
 export async function createCube() {
     const vertices = new Float32Array([
         // Position      Normal       UV      Tangent
@@ -76,12 +72,10 @@ export async function createCube() {
 }
 
 
-/**
- * Creates a texture image of the size of 1 pixel.
- * The function returns a promise.
- * @param color color of the 1-pixel texture
- * @returns an image bitmap
- */
+// Creates a texture image of the size of 1 pixel.
+// The function returns a promise.
+// color: color of the 1-pixel texture
+// Returns an image bitmap
 export async function createTempTexture(color?: vec4) {
     const raw = new Uint8ClampedArray(4);
     const col = color ?? vec4.fromValues(1, 1, 1, 1);

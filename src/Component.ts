@@ -1,4 +1,2 @@
-/**
- * The interface that all components should implement.
- */
+// The interface that all components should implement.
 export interface Component {}

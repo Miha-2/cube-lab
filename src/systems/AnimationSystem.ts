@@ -3,11 +3,9 @@ import type { Scene } from "../Scene.ts";
 import { KeyframeAnimations } from "../components/KeyframeAnimation.ts";
 import { ProceduralAnimation } from "../components/ProceduralAnimation.ts";
 
-/**
- * A system that updates animated entities.
- * @param scene the collection of entities to update
- * @param dt the duration between previous and current frame (in seconds)
- */
+// A system that updates animated entities.
+// scene: the collection of entities to update
+// dt: the duration between previous and current frame (in seconds)
 export function animate(scene: Scene, dt: number) {
     const proceduralAnimatables = scene.getEntitiesByComponent(ProceduralAnimation);
     for (const animatable of proceduralAnimatables) {
@@ -23,13 +21,11 @@ export function animate(scene: Scene, dt: number) {
 }
 
 
-/**
- * Activates the animation with given name on this entity
- * and all its descendents. Can be used for e.g. skeletons.
- * @param scene the current scene
- * @param entity the top entity
- * @param name name of the animation
- */
+// Activates the animation with given name on this entity
+// and all its descendents. Can be used for e.g. skeletons.
+// scene: the current scene
+// entity: the top entity
+// name: name of the animation
 export function playAnimation(scene: Scene, entity: Entity, name: string) {
     const animation = entity.getComponent(KeyframeAnimations);
     animation?.playAnimation(name);
@@ -42,13 +38,11 @@ export function playAnimation(scene: Scene, entity: Entity, name: string) {
 }
 
 
-/**
- * Pauses the animation with given name on this entity
- * and all its descendents. Can be used for e.g. skeletons.
- * @param scene the current scene
- * @param entity the top entity
- * @param name name of the animation
- */
+// Pauses the animation with given name on this entity
+// and all its descendents. Can be used for e.g. skeletons.
+// scene: the current scene
+// entity: the top entity
+// name: name of the animation
 export function pauseAnimation(scene: Scene, entity: Entity, name: string) {
     const animation = entity.getComponent(KeyframeAnimations);
     animation?.pauseAnimation(name);
@@ -61,13 +55,11 @@ export function pauseAnimation(scene: Scene, entity: Entity, name: string) {
 }
 
 
-/**
- * Resets the animation with given name on this entity
- * and all its descendents. Can be used for e.g. skeletons.
- * @param scene the current scene
- * @param entity the top entity
- * @param name name of the animation
- */
+// Resets the animation with given name on this entity
+// and all its descendents. Can be used for e.g. skeletons.
+// scene: the current scene
+// entity: the top entity
+// name: name of the animation
 export function resetAnimation(scene: Scene, entity: Entity, name: string) {
     const animation = entity.getComponent(KeyframeAnimations);
     animation?.resetAnimation(name);

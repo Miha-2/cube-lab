@@ -40,12 +40,10 @@ function _computeSkinForEntity(entity: Entity) {
 }
 
 
-/**
- * The system that computes deformation
- * matrices of the bones for entities
- * that have skeleton animation (skinning).
- * @param scene the scene
- */
+// The system that computes deformation
+// matrices of the bones for entities
+// that have skeleton animation (skinning).
+// scene: the scene
 export function computeSkins(scene: Scene) {
     for (const entity of scene.entities) {
         _computeSkinForEntity(entity);
