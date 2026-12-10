@@ -9,6 +9,7 @@ const collisionEpsilon = 1e-5;
 type Interval = [min: number, max: number];
 type BoxPlane = [normalY: number, normalZ: number, limit: number];
 export type BoxBounds = { min: vec3; max: vec3 };
+const syncedColliderMatrices = new WeakMap<Transform, mat4>();
 
 // Keep world-space physics boxes aligned with their Blender proxy hierarchies.
 export function syncBoxColliders(scene: Scene) {
@@ -16,11 +17,15 @@ export function syncBoxColliders(scene: Scene) {
         const source = entity.getComponent(BoxCollider)!.source;
         const transform = entity.getComponent(Transform);
         if (!source || !transform) continue;
-        transform.location = mat4.getTranslation(vec3.create(), source.worldMatrix);
-        const scale = mat4.getScaling(vec3.create(), source.worldMatrix);
+        const worldMatrix = source.worldMatrix;
+        const synced = syncedColliderMatrices.get(transform);
+        if (synced && !transform.isDirty && mat4.exactEquals(synced, worldMatrix)) continue;
+
+        transform.location = mat4.getTranslation(vec3.create(), worldMatrix);
+        const scale = mat4.getScaling(vec3.create(), worldMatrix);
         // Remove scale from each matrix column before extracting the rotation.
         // Otherwise a rotated, non-uniformly scaled box can produce a non-unit quaternion.
-        const rotationMatrix = mat4.clone(source.worldMatrix);
+        const rotationMatrix = mat4.clone(worldMatrix);
         for (let column = 0; column < 3; column++) {
             for (let row = 0; row < 3; row++) {
                 rotationMatrix[column * 4 + row] /= scale[column] || 1;
@@ -28,6 +33,8 @@ export function syncBoxColliders(scene: Scene) {
         }
         transform.rotation = quat.normalize(quat.create(), mat4.getRotation(quat.create(), rotationMatrix));
         transform.scale = scale;
+        if (synced) mat4.copy(synced, worldMatrix);
+        else syncedColliderMatrices.set(transform, mat4.clone(worldMatrix));
     }
 }
 

@@ -1,5 +1,6 @@
 import type { Material } from "./Material.ts";
 
+export const floatsPerVertex = 11;
 
 // The smallest unit of the model.
 // Mesh is composed of primitives.

@@ -40,11 +40,6 @@ function getOwner(entity: Entity) {
     }
 }
 
-export function getEntitySignal(scene: Scene, entity: Entity) {
-    const signal = getOwner(entity);
-    return signal ? resolveActive(signal, getSignals(scene)) : false;
-}
-
 // Call from pressure-plate, lever, keypad, or door logic when its state changes.
 export function setSignalActive(scene: Scene, id: string, active: boolean) {
     const signal = getSignals(scene).get(id);
@@ -75,4 +70,9 @@ export function updateSignalIndicators(scene: Scene) {
         indicator.lastActive = active;
         indicator.dirty = true;
     }
+
+    return (entity: Entity) => {
+        const owner = getOwner(entity);
+        return owner ? states.get(owner) ?? false : false;
+    };
 }

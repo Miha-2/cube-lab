@@ -10,6 +10,7 @@ import { Skin } from "../components/Skin.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
 
 const normalMatrix = mat4.create();
+const uploadedTransforms = new WeakMap<GPUBuffer, mat4>();
 
 export function _writeCameraBuffer(state: RenderState, entity: Entity) {
     const camera = entity.getComponent(Camera);
@@ -38,15 +39,21 @@ export function _writeTransformBuffer(state: RenderState, entity: Entity) {
         return;
     }
 
-    if (transform.uniformBuffer) {
+    const buffer = transform.uniformBuffer;
+    if (buffer) {
         const modelMatrix = transform.worldMatrix;
+        const uploaded = uploadedTransforms.get(buffer);
+        if (uploaded && mat4.exactEquals(uploaded, modelMatrix)) return;
+
         if (mat4.invert(normalMatrix, modelMatrix)) {
             mat4.transpose(normalMatrix, normalMatrix);
         } else {
             mat4.identity(normalMatrix);
         }
-        state.device.queue.writeBuffer(transform.uniformBuffer, 0, modelMatrix);
-        state.device.queue.writeBuffer(transform.uniformBuffer, 64, normalMatrix);
+        state.device.queue.writeBuffer(buffer, 0, modelMatrix);
+        state.device.queue.writeBuffer(buffer, 64, normalMatrix);
+        if (uploaded) mat4.copy(uploaded, modelMatrix);
+        else uploadedTransforms.set(buffer, mat4.clone(modelMatrix));
     } else {
         console.warn("Transform buffer was not initialized! Ignoring...");
     }
@@ -65,12 +72,7 @@ export function _writeMeshBuffers(state: RenderState, entity: Entity) {
             } else {
                 console.warn("Vertex buffer not initialized!");
             }
-        
-            if (primitive.indexBuffer) {
-                state.device.queue.writeBuffer(primitive.indexBuffer, 0, primitive.indices);
-            } else {
-                console.warn("Index buffer not initialized!");
-            }
+
         
             if (primitive.skinVertexBuffer) {
                 state.device.queue.writeBuffer(primitive.skinVertexBuffer, 0, primitive.skinVertices);

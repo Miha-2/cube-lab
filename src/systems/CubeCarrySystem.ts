@@ -54,6 +54,7 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
     const hint = state.held ? "drop" : candidate ? "pickup" : undefined;
     if (dt <= 0) return hint;
 
+    const colliderBounds = new Map(colliders.map(collider => [collider, getWorldBoxBounds(collider)]));
     // Each cube falls independently; only the selected cube follows the camera.
     for (const entity of cubes) {
         const carryable = entity.getComponent(Carryable)!;
@@ -86,13 +87,24 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
             target[1] -= carryable.fallSpeed * dt + 0.5 * gravity * dt ** 2;
             carryable.fallSpeed += gravity * dt;
         }
-        const obstacles = colliders.filter(other => other !== collider).map(getWorldBoxBounds);
-        obstacles.push(playerBounds);
+        const obstacles = [playerBounds];
+        const minX = Math.min(location[0], target[0]) - halfSize[0];
+        const minY = Math.min(location[1], target[1]) - halfSize[1];
+        const minZ = Math.min(location[2], target[2]) - halfSize[2];
+        const maxX = Math.max(location[0], target[0]) + halfSize[0];
+        const maxY = Math.max(location[1], target[1]) + halfSize[1];
+        const maxZ = Math.max(location[2], target[2]) + halfSize[2];
+        for (const [other, bounds] of colliderBounds) {
+            if (other !== collider && bounds.min[0] <= maxX && bounds.max[0] >= minX &&
+                bounds.min[1] <= maxY && bounds.max[1] >= minY &&
+                bounds.min[2] <= maxZ && bounds.max[2] >= minZ) obstacles.push(bounds);
+        }
         const next = clipMovingBox(location, target, halfSize, obstacles);
         if (!held && next[1] > target[1]) carryable.fallSpeed = 0;
         const offset = vec3.subtract(vec3.create(), next, location);
         if (vec3.squaredLength(offset) === 0) continue;
         collider.location = next;
+        if (colliderBounds.has(collider)) colliderBounds.set(collider, getWorldBoxBounds(collider));
         const parent = entity.parent?.getComponent(Transform);
         if (parent) {
             // Convert the world-space collider displacement to the mesh parent's local space.

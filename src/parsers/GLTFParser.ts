@@ -11,7 +11,7 @@ import { Mesh } from "../components/Mesh.ts";
 import { KeyframeAnimations, KeyframeAnimationChannel, KeyframeInterpolation, KeyframeTarget, type Keyframe, KeyframeAnimation } from "../components/KeyframeAnimation.ts";
 import { Skin } from "../components/Skin.ts";
 import { Light, LightType } from "../components/Light.ts";
-import { Primitive } from "../data/Primitive.ts";
+import { floatsPerVertex, Primitive } from "../data/Primitive.ts";
 import { createTempTexture } from "../Utils.ts";
 import { SignalState } from "../components/SignalState.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
@@ -370,9 +370,9 @@ export class GLTFParser {
         
         // Into a single 
         
-        const vertices = new Float32Array(vertexCount * 11);
+        const vertices = new Float32Array(vertexCount * floatsPerVertex);
         for (let i = 0; i < vertexCount; i++) {
-            const vertexStart = i * 11;
+            const vertexStart = i * floatsPerVertex;
             
             for (let c = 0; c < 3; c++) {
                 vertices[vertexStart + c] = positions.data[i * positions.numComponents + c];

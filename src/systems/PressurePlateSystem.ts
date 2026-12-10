@@ -6,7 +6,7 @@ import { Transform } from "../components/Transform.ts";
 import type { Scene } from "../Scene.ts";
 import { getWorldBoxBounds, syncBoxColliders, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
-import { getEntitySignal, updateSignalIndicators } from "./SignalSystem.ts";
+import { updateSignalIndicators } from "./SignalSystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 
 // Weight must rest on the button, rather than merely pass above it.
@@ -37,19 +37,25 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
         }
     }
     // Resolve the changed signals before moving the door panels that follow them.
-    updateSignalIndicators(scene);
+    const getEntitySignal = updateSignalIndicators(scene);
+    let panelMoved = false;
     for (const entity of scene.getEntitiesByComponent(SlidingDoor)) {
         const panel = entity.getComponent(SlidingDoor)!;
         const transform = entity.getComponent(Transform)!;
-        const active = getEntitySignal(scene, entity);
+        const active = getEntitySignal(entity);
         const target = active ? panel.openX : panel.closedX;
         const duration = active ? 0.6 : 0.12;
         const step = Math.abs(panel.openX - panel.closedX) * Math.max(0, dt) / duration;
         const [x, y, z] = transform.location;
         const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
-        if (nextX !== x) transform.location = [nextX, y, z];
+        if (nextX !== x) {
+            transform.location = [nextX, y, z];
+            panelMoved = true;
+        }
     }
     // Move the panel colliders too, so the passage opens with the visible door.
-    computeTransforms(scene);
-    syncBoxColliders(scene);
+    if (panelMoved) {
+        computeTransforms(scene);
+        syncBoxColliders(scene);
+    }
 }

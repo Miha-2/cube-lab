@@ -8,6 +8,8 @@ import type { Entity } from "../Entity.ts";
 import type { RenderState } from "../RenderState.ts";
 import type { Scene } from "../Scene.ts";
 import shaderCode from "../shaders/Lit.wgsl?raw";
+import { floatsPerVertex } from "../data/Primitive.ts";
+import { getMeshBounds, ViewFrustum } from "./ViewFrustum.ts";
 
 const pointLightFloatCount = 8;
 
@@ -15,6 +17,9 @@ const pointLightFloatCount = 8;
 export class LitRenderer {
     private readonly device: GPUDevice;
     private readonly cameraBuffer: GPUBuffer;
+    private readonly camera: Entity;
+    private readonly frustum = new ViewFrustum();
+    private readonly meshBounds = new Map<Mesh, ReturnType<typeof getMeshBounds>>();
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
     private frameLighting?: { buffer: GPUBuffer; data: Float32Array<ArrayBuffer>; bindGroup: GPUBindGroup };
     pipeline: GPURenderPipeline;        // for objects without skeleton
@@ -40,6 +45,7 @@ export class LitRenderer {
             throw Error("No camera provided to LitRenderer!");
         }
         this.device = renderState.device;
+        this.camera = camera;
 
         // Bind Group Layouts
 
@@ -125,7 +131,7 @@ export class LitRenderer {
             code: shaderCode
         });
         const vertexLayout: GPUVertexBufferLayout = {
-            arrayStride: 44,
+            arrayStride: floatsPerVertex * Float32Array.BYTES_PER_ELEMENT,
             attributes: [
                 {
                     shaderLocation: 0,  // Position
@@ -224,6 +230,7 @@ export class LitRenderer {
             const mesh = entity.getComponent(Mesh);
             if (mesh) {
                 const primitives = mesh.getPrimitivesByMaterial(BasicMaterial) ?? [];
+                if (!this.meshBounds.has(mesh)) this.meshBounds.set(mesh, getMeshBounds(primitives));
 
                 for (const primitive of primitives) {
                     const material = primitive.material as BasicMaterial;
@@ -308,6 +315,10 @@ export class LitRenderer {
     // pass: render pass to draw in
     // scene: the scene to render
     render(pass: GPURenderPassEncoder, scene: Scene) {
+        const projection = this.camera.getComponent(Camera)?.perspectiveProjection;
+        const view = this.camera.getComponent(Transform)?.viewMatrix;
+        if (projection && view) this.frustum.update(projection, view);
+
         pass.setBindGroup(0, this.updatePointLights(scene));
         for (const entity of scene.entities) {
             const mesh = entity.getComponent(Mesh);
@@ -316,6 +327,10 @@ export class LitRenderer {
             }
 
             const skin = entity.getComponent(Skin);
+            const world = entity.getComponent(Transform)?.worldMatrix;
+            const bounds = this.meshBounds.get(mesh);
+            // Skinning can move vertices outside the bind-pose bounds.
+            if (projection && view && world && bounds && !skin && !this.frustum.intersectsMesh(bounds, world)) continue;
 
             const modelBindGroup = this.modelBindGroups.get(entity);
 

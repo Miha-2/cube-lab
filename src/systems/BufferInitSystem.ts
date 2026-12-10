@@ -58,12 +58,17 @@ function _createMeshBuffer(state: RenderState, entity: Entity) {
                 size: primitive.vertices.byteLength,
                 usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX
             });
-            // This could cause an error
-            // if primitive.indices.byteLength is not a multiple of 4
+            // Mapped buffers need four-byte alignment, even for an odd number of 16-bit indices.
+            const indices = primitive.indices;
+            const indexBufferSize = Math.ceil(indices.byteLength / 4) * 4;
             primitive.indexBuffer = state.device.createBuffer({
-                size: primitive.indices.byteLength,
-                usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.INDEX
+                size: indexBufferSize,
+                usage: GPUBufferUsage.INDEX,
+                mappedAtCreation: true
             });
+            const indexBytes = new Uint8Array(indices.buffer, indices.byteOffset, indices.byteLength);
+            new Uint8Array(primitive.indexBuffer.getMappedRange()).set(indexBytes);
+            primitive.indexBuffer.unmap();
         
             if (primitive.skinVertices) {
                 let skinVertexBufferSize = primitive.skinVertices.byteLength;

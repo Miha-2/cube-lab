@@ -94,10 +94,13 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         }
         let toLight = light.positionIntensity.xyz - input.worldPosition;
         let distanceSquared = dot(toLight, toLight);
+        let relativeDistanceSquared = distanceSquared * light.colorInvRangeSquared.w;
+        if (relativeDistanceSquared >= 1.0) {
+            continue;
+        }
         let safeDistanceSquared = max(distanceSquared, 0.0001);
         let lightDirection = toLight * inverseSqrt(safeDistanceSquared);
         let diffuse = max(dot(normal, lightDirection), 0.0);
-        let relativeDistanceSquared = distanceSquared * light.colorInvRangeSquared.w;
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
         direct += light.colorInvRangeSquared.rgb * (diffuse * light.positionIntensity.w * rangeFactor / safeDistanceSquared);
     }
