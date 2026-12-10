@@ -11,7 +11,7 @@ import { Transform } from "./components/Transform.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { createStarterScene } from "./StarterScene.ts";
 import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
-import { initializeCameraControls, updateGame } from "./systems/GameSystem.ts";
+import { initializeCameraControls, reachedExit, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 
@@ -88,6 +88,9 @@ resize();
 
 const interactionHint = document.getElementById("interaction-hint");
 const interactionAction = document.getElementById("interaction-action");
+const endingScreen = document.getElementById("ending-screen");
+const exitTrigger = scene.getEntityByName("R09_ExitTrigger")?.getComponent(Transform);
+const exitBounds = exitTrigger && getWorldBoxBounds(exitTrigger);
 const renderCameraEntity = scene.getEntitiesByComponent(Camera)[0];
 const renderCamera = renderCameraEntity?.getComponent(Camera);
 const renderCameraTransform = renderCameraEntity?.getComponent(Transform);
@@ -154,6 +157,12 @@ function update(timestamp: number) {
 
     animateScene(scene, dt);
     const cubeAction = updateGame(scene, dt);
+    if (endingScreen && exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        endingScreen.hidden = false;
+        endingScreen.focus();
+        return;
+    }
     computeTransforms(scene);
     updateInteractionHint(cubeAction);
     computeSkins(scene);

@@ -69,6 +69,18 @@
         font: inherit;
         font-weight: 700;
       }
+
+      .ending-screen:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #101820;
+        color: #8eebff;
+        text-align: center;
+        font: 700 clamp(1.25rem, 3vw, 2.5rem) / 1.2 system-ui, sans-serif;
+      }
     </style>
   </head>
   <body>
@@ -77,6 +89,9 @@
     <div id="interaction-hint" class="interaction-hint" hidden>
       <kbd>E</kbd> <span id="interaction-action">Poberi</span>
     </div>
+    <section id="ending-screen" class="ending-screen" aria-labelledby="ending-title" tabindex="-1" hidden>
+      <h1 id="ending-title">Pobegnil si!</h1>
+    </section>
     <script type="importmap">
       {
         "imports": {

@@ -2,6 +2,7 @@ import { vec3 } from "gl-matrix";
 import { Transform } from "../components/Transform.ts";
 import type { Scene } from "../Scene.ts";
 import { getPlayerBoxContacts, resolvePlayerBoxMovement, tryPlayerStep, syncBoxColliders } from "./BoxCollisionSystem.ts";
+import type { BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider, updateCubeCarry } from "./CubeCarrySystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
@@ -25,6 +26,12 @@ let mouseY = 0;
 let jumpRequested = false;
 let interactRequested = false;
 let verticalVelocity = 0;
+
+export function reachedExit([x, y, z]: vec3, { min, max }: BoxBounds) {
+    return x >= min[0] && x <= max[0]
+        && y >= min[1] && y <= max[1]
+        && z >= min[2] && z <= max[2];
+}
 
 function clearMouseMovement() {
     mouseX = 0;
