@@ -12,6 +12,7 @@ import { playerEyeHeight } from "./systems/GameSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
 import { syncBoxColliders } from "./systems/BoxCollisionSystem.ts";
 import { updateSignalIndicators } from "./systems/SignalSystem.ts";
+import { initializeCubeCarry } from "./systems/CubeCarrySystem.ts";
 import { initializeHub } from "./systems/HubSystem.ts";
 
 function addMapColliders(scene: Scene) {
@@ -58,6 +59,7 @@ export async function createStarterScene() {
     }
     computeTransforms(scene);
     addMapColliders(scene);
+    initializeCubeCarry(scene, parser.data);
     initializeHub(scene, parser.data);
     updateSignalIndicators(scene);
 

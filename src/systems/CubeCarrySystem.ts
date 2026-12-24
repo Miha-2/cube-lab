@@ -1,15 +1,49 @@
 import { mat3, mat4, vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Carryable } from "../components/Carryable.ts";
+import { Mesh } from "../components/Mesh.ts";
+import { BasicMaterial } from "../data/Material.ts";
+import { floatsPerVertex } from "../data/Primitive.ts";
+import type { GlTF } from "../parsers/GLTFData.ts";
 import { Transform } from "../components/Transform.ts";
 import type { Entity } from "../Entity.ts";
 import type { Scene } from "../Scene.ts";
-import { clipMovingBox, getBoxHitDistance, getWorldBoxBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
+import { clipMovingBox, getBoxHitDistance, getWorldBoxBounds, touchesMovingBox, type BoxBounds } from "./BoxCollisionSystem.ts";
 
 const pickupReach = 3;
 const carryDistance = 1.9;
 const gravity = 9.81;
-const carryStates = new WeakMap<Scene, { held?: Entity; target?: Entity }>();
+const carryStates = new WeakMap<Scene, { held?: Entity; target?: Entity; lasers: BoxBounds[] }>();
+
+export function initializeCubeCarry(scene: Scene, map: GlTF) {
+    for (const entity of scene.getEntitiesByComponent(Carryable)) {
+        const cube = entity.getComponent(Carryable)!;
+        if (cube.collider) cube.spawn = vec3.clone(cube.collider.location);
+    }
+
+    // Static beams use the visible mesh, including its Blender rotation and scale.
+    const lasers: BoxBounds[] = [];
+    for (const node of map.nodes ?? []) {
+        if (node.extras?.source_asset !== "LaserBeam" || !node.name) continue;
+        const beam = scene.getEntityByName(node.name);
+        const world = beam?.getComponent(Transform)?.worldMatrix;
+        const primitives = beam?.getComponent(Mesh)?.getPrimitivesByMaterial(BasicMaterial);
+        if (!world || !primitives?.length) continue;
+        const min: vec3 = [Infinity, Infinity, Infinity];
+        const max: vec3 = [-Infinity, -Infinity, -Infinity];
+        const point = vec3.create();
+        for (const { vertices } of primitives) {
+            for (let i = 0; i < vertices.length; i += floatsPerVertex) {
+                vec3.set(point, vertices[i], vertices[i + 1], vertices[i + 2]);
+                vec3.transformMat4(point, point, world);
+                vec3.min(min, min, point);
+                vec3.max(max, max, point);
+            }
+        }
+        lasers.push({ min, max });
+    }
+    carryStates.set(scene, { lasers });
+}
 
 export function getHeldCubeCollider(scene: Scene) {
     return carryStates.get(scene)?.held?.getComponent(Carryable)?.collider;
@@ -22,7 +56,7 @@ export function getCubeInteractionTarget(scene: Scene) {
 export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: BoxBounds, interact: boolean, dt: number): "pickup" | "drop" | undefined {
     let state = carryStates.get(scene);
     if (!state) {
-        state = {};
+        state = { lasers: [] };
         carryStates.set(scene, state);
     }
     const cubes = scene.getEntitiesByComponent(Carryable);
@@ -51,8 +85,8 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
         if (state.held) state.held.getComponent(Carryable)!.fallSpeed = 0;
     }
     state.target = state.held ?? candidate;
-    const hint = state.held ? "drop" : candidate ? "pickup" : undefined;
-    if (dt <= 0) return hint;
+    const hint = () => state.held ? "drop" : state.target ? "pickup" : undefined;
+    if (dt <= 0) return hint();
 
     const colliderBounds = new Map(colliders.map(collider => [collider, getWorldBoxBounds(collider)]));
     // Each cube falls independently; only the selected cube follows the camera.
@@ -99,8 +133,15 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
                 bounds.min[1] <= maxY && bounds.max[1] >= minY &&
                 bounds.min[2] <= maxZ && bounds.max[2] >= minZ) obstacles.push(bounds);
         }
-        const next = clipMovingBox(location, target, halfSize, obstacles);
-        if (!held && next[1] > target[1]) carryable.fallSpeed = 0;
+        let next = clipMovingBox(location, target, halfSize, obstacles);
+        if (carryable.spawn && state.lasers.some(beam => touchesMovingBox(beam, location, next, halfSize))) {
+            next = vec3.clone(carryable.spawn);
+            carryable.fallSpeed = 0;
+            if (held) state.held = undefined;
+            if (state.target === entity) state.target = undefined;
+        } else if (!held && next[1] > target[1]) {
+            carryable.fallSpeed = 0;
+        }
         const offset = vec3.subtract(vec3.create(), next, location);
         if (vec3.squaredLength(offset) === 0) continue;
         collider.location = next;
@@ -113,5 +154,5 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
         }
         cube.location = vec3.add(vec3.create(), cube.location, offset);
     }
-    return hint;
+    return hint();
 }

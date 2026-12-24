@@ -73,6 +73,23 @@ export function getBoxHitDistance(origin: vec3, direction: vec3, { min, max }: B
     }
 }
 
+const movementAxes = [0, 2, 1] as const;
+
+// Check the same axis-by-axis path as clipMovingBox, including contact between frames.
+export function touchesMovingBox(box: BoxBounds, from: vec3, to: vec3, halfSize: vec3) {
+    const start = vec3.clone(from);
+    for (const axis of movementAxes) {
+        const overlaps = movementAxes.every(i => {
+            const end = i === axis ? to[i] : start[i];
+            return Math.min(start[i], end) - halfSize[i] <= box.max[i] &&
+                Math.max(start[i], end) + halfSize[i] >= box.min[i];
+        });
+        if (overlaps) return true;
+        start[axis] = to[axis];
+    }
+    return false;
+}
+
 export function clipMovingBox(location: vec3, target: vec3, halfSize: vec3, obstacles: BoxBounds[]) {
     const next = vec3.copy([0, 0, 0], location);
     const direction: vec3 = [0, 0, 0];
@@ -81,7 +98,7 @@ export function clipMovingBox(location: vec3, target: vec3, halfSize: vec3, obst
         max: vec3.add([0, 0, 0], max, halfSize),
     }));
     // Resolve each axis separately so a box can slide along walls and along the floor.
-    for (const axis of [0, 2, 1] as const) {
+    for (const axis of movementAxes) {
         const travel = target[axis] - next[axis];
         if (travel === 0) continue;
         direction[axis] = Math.sign(travel);

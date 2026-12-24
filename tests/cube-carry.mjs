@@ -14,7 +14,7 @@ const { Carryable } = await import('../dist/components/Carryable.js');
 const { GLTFParser } = await import('../dist/parsers/GLTFParser.js');
 const { computeTransforms } = await import('../dist/systems/TransformSystem.js');
 const { updateCubeCarry, getCubeInteractionTarget, getHeldCubeCollider } = await import('../dist/systems/CubeCarrySystem.js');
-const { getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
+const { syncBoxColliders, getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
 
 const bytes = new Uint8Array(await readFile(new URL('../data/map/map.glb', import.meta.url)));
 const parser = new GLTFParser();
@@ -25,7 +25,8 @@ assert(cubeNode, 'Expected the map cube');
 cubeNode.name = 'NameDoesNotControlPickup';
 cubeNode.extras = { ...cubeNode.extras, game_type: 'cube' };
 let scene = await parser.parseScene(parser.data.scene ?? 0);
-assert.equal(scene.getEntitiesByComponent(Carryable).length, 1);
+const taggedCubes = parser.data.nodes.filter(node => node.extras?.game_type === 'cube');
+assert.equal(scene.getEntitiesByComponent(Carryable).length, taggedCubes.length);
 assert(scene.getEntityByName('NameDoesNotControlPickup').getComponent(Carryable));
 // Exercise the real map loader and its direct entity-to-collider association.
 // Add a collision proxy to old exports, without changing the file on disk.
@@ -46,6 +47,38 @@ const imported = await createStarterScene();
 const importedCube = imported.getEntityByName('NameDoesNotControlPickup');
 assert.equal(importedCube.getComponent(Carryable).collider,
     imported.getEntityByName(`${proxyName} physics`).getComponent(Transform));
+// Use the original map so spawn points and beam dimensions come from the game.
+globalThis.fetch = async () => new Response(bytes);
+const power = await createStarterScene();
+const view = new Transform(TransformType.LookAt);
+view.location = [-11.45, 0.75, -19.3];
+view.target = [-11.45, 0.75, -18.48];
+const away = { min: [-11.75, 0, -19.6], max: [-11.15, 1.8, -19] };
+const powerCube = power.getEntityByName('R04_Cube_01');
+const meshTransform = powerCube.getComponent(Transform);
+const original = vec3.clone(meshTransform.location);
+const carried = powerCube.getComponent(Carryable);
+meshTransform.location = [-11.45, 0.5, -18.48];
+computeTransforms(power);
+syncBoxColliders(power);
+assert.equal(updateCubeCarry(power, view, away, true, .016), undefined);
+assert.equal(getHeldCubeCollider(power), undefined);
+assert.equal(getCubeInteractionTarget(power), undefined);
+assert(vec3.equals(meshTransform.location, original));
+assert(vec3.equals(carried.collider.location, original));
+
+const falling = power.getEntityByName('R03_Cube_01');
+const fallingMesh = falling.getComponent(Transform);
+const initial = vec3.clone(fallingMesh.location);
+fallingMesh.location = [-2.6, 1.6, -12.27];
+computeTransforms(power);
+syncBoxColliders(power);
+updateCubeCarry(power, view, away, false, .016);
+assert(fallingMesh.location[1] > 1.5, 'Cube clears the rotated beam');
+updateCubeCarry(power, view, away, false, .6);
+assert(vec3.equals(fallingMesh.location, initial), 'Fast fall through the beam resets the cube');
+assert.equal(falling.getComponent(Carryable).fallSpeed, 0);
+
 const plain = new GLTFParser();
 await plain.setJson(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name: 'CUBE' }] }), './');
 assert.equal((await plain.parseScene(0)).getEntitiesByComponent(Carryable).length, 0);
@@ -110,4 +143,4 @@ updateCubeCarry(scene, camera, { min: [4.7, 2.3, 1.7], max: [5.3, 4.1, 2.3] }, t
 computeTransforms(scene);
 const world = vec3.transformMat4(vec3.create(), [0, 0, 0], nested.transform.worldMatrix);
 assert(vec3.distance(world, nested.carryable.collider.location) < 1e-5, 'Parented cube remains aligned with its collider');
-console.log('Passed: property import, name independence, nearest selection, occlusion, pickup/drop, per-cube prompt, independent gravity, parented transforms.');
+console.log('Passed: laser reset, property import, name independence, nearest selection, occlusion, pickup/drop, per-cube prompt, independent gravity, parented transforms.');
