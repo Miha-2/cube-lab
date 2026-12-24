@@ -13,7 +13,7 @@ const { BoxCollider } = await import('../dist/components/BoxCollider.js');
 const { Carryable } = await import('../dist/components/Carryable.js');
 const { GLTFParser } = await import('../dist/parsers/GLTFParser.js');
 const { computeTransforms } = await import('../dist/systems/TransformSystem.js');
-const { updateCubeCarry, getCubeInteractionTarget, getHeldCubeCollider } = await import('../dist/systems/CubeCarrySystem.js');
+const { getLaserImpacts, updateCubeCarry, getCubeInteractionTarget, getHeldCubeCollider } = await import('../dist/systems/CubeCarrySystem.js');
 const { syncBoxColliders, getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
 
 const bytes = new Uint8Array(await readFile(new URL('../data/map/map.glb', import.meta.url)));
@@ -66,6 +66,10 @@ assert.equal(getHeldCubeCollider(power), undefined);
 assert.equal(getCubeInteractionTarget(power), undefined);
 assert(vec3.equals(meshTransform.location, original));
 assert(vec3.equals(carried.collider.location, original));
+const hits = getLaserImpacts(power);
+const impact = hits.get(powerCube);
+assert.equal(impact.progress, 0);
+assert(Math.abs(impact.position[2] + 17.105) < .001, 'Flash stays at the beam, not at spawn');
 
 const falling = power.getEntityByName('R03_Cube_01');
 const fallingMesh = falling.getComponent(Transform);
@@ -78,6 +82,8 @@ assert(fallingMesh.location[1] > 1.5, 'Cube clears the rotated beam');
 updateCubeCarry(power, view, away, false, .6);
 assert(vec3.equals(fallingMesh.location, initial), 'Fast fall through the beam resets the cube');
 assert.equal(falling.getComponent(Carryable).fallSpeed, 0);
+assert(!hits.has(powerCube), 'Old flash expires');
+assert(hits.has(falling), 'A fast fall creates a new flash');
 
 const plain = new GLTFParser();
 await plain.setJson(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name: 'CUBE' }] }), './');

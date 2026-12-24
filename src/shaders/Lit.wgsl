@@ -5,6 +5,55 @@ struct VertexInput {
     @location(3) tangent: vec3f,
 }
 
+struct ImpactVertex {
+    @builtin(position) position: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) light: vec3f,
+}
+
+// Face the camera at the world-space contact point, testing depth against the room.
+@vertex
+fn impactVertex(@location(0) hit: vec4f, @builtin(vertex_index) vertexId: u32) -> ImpactVertex {
+    let corners = array(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1),
+                        vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
+    let uv = corners[vertexId % 6u];
+    let spark = f32(vertexId / 6u);
+    let age = hit.w;
+    let fade = 1.0 - age;
+    var offset = uv * (0.32 - 0.18 * age);
+    var light = vec3f(1.0, 0.025, 0.008) * (3.0 * exp(-age * 8.0));
+
+    if (spark > 0.0) {
+        let angle = spark * 2.4 + 0.4;
+        let direction = vec2f(cos(angle), sin(angle));
+        let speed = 0.34 + 0.25 * fract(spark * 0.618);
+        let distance = 0.075 + speed * age * (2.0 - age);
+        offset = direction * (distance + uv.x * 0.105 * fade)
+            + vec2f(-direction.y, direction.x) * uv.y * 0.018 * fade;
+        offset.y -= 0.27 * age * age;
+        light = vec3f(1.0, 0.06 + 0.35 * fade, 0.035) * (2.2 * fade);
+    }
+
+    let center = camera.view * vec4f(hit.xyz, 1.0);
+    return ImpactVertex(camera.projection * (center + vec4f(offset, 0.0, 0.0)), uv, light);
+}
+
+fn impactColor(input: ImpactVertex) -> vec4f {
+    let intensity = max(0.0, 1.0 - dot(input.uv, input.uv));
+    return vec4f(input.light * intensity * intensity, 0.0);
+}
+
+@fragment
+fn impactHDR(input: ImpactVertex) -> FragmentOutput {
+    let color = impactColor(input);
+    return FragmentOutput(color, color);
+}
+
+@fragment
+fn impactDirect(input: ImpactVertex) -> @location(0) vec4f {
+    return impactColor(input);
+}
+
 struct SkinnedVertexInput {
     @location(0) position: vec3f,
     @location(1) normal: vec3f,

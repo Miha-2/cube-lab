@@ -1,3 +1,5 @@
+import { Carryable } from "../components/Carryable.ts";
+import { getLaserImpacts } from "../systems/CubeCarrySystem.ts";
 import { Camera } from "../components/Camera.ts";
 import { Light, LightType } from "../components/Light.ts";
 import { Mesh } from "../components/Mesh.ts";
@@ -13,6 +15,7 @@ import { getMeshBounds, ViewFrustum } from "./ViewFrustum.ts";
 import type { mat4 } from "gl-matrix";
 
 const pointLightFloatCount = 8;
+type Pipelines = { regular: GPURenderPipeline; skinned: GPURenderPipeline; impact: GPURenderPipeline };
 
 // Renders textured objects with ambient and point lighting.
 export class LitRenderer {
@@ -24,8 +27,10 @@ export class LitRenderer {
     private readonly meshBounds = new Map<Mesh, ReturnType<typeof getMeshBounds>>();
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
     private frameLighting?: { buffer: GPUBuffer; data: Float32Array<ArrayBuffer>; bindGroup: GPUBindGroup };
-    private readonly hdr: { regular: GPURenderPipeline; skinned: GPURenderPipeline };
-    private readonly direct: { regular: GPURenderPipeline; skinned: GPURenderPipeline };
+    private readonly hdr: Pipelines;
+    private readonly direct: Pipelines;
+    private readonly impactBuffer: GPUBuffer;
+    private readonly impactData: Float32Array<ArrayBuffer>;
 
     // Bind groups are constructed based on the level of change
     // during the render pass execution: frame bind group is set
@@ -179,6 +184,13 @@ export class LitRenderer {
                 { shaderLocation: 5, format: 'float32x4', offset: 16 },
             ]
         };
+        // One position and animation progress per cube. Reuse the buffer across hits.
+        this.impactData = new Float32Array(4 * Math.max(1, scene.getEntitiesByComponent(Carryable).length));
+        this.impactBuffer = this.device.createBuffer({
+            size: this.impactData.byteLength,
+            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+        });
+        const impactLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.frameBindGroupLayout] });
         const createPipelines = (entryPoint: string, targets: GPUColorTargetState[]) => {
             const create = (skinned: boolean) => this.device.createRenderPipeline({
                 label: skinned ? 'LitSkinnedPipeline' : 'LitPipeline',
@@ -195,7 +207,24 @@ export class LitRenderer {
                     depthCompare: 'less'
                 }
             });
-            return { regular: create(false), skinned: create(true) };
+            const impact = this.device.createRenderPipeline({
+                label: 'LaserImpact',
+                layout: impactLayout,
+                vertex: {
+                    module: shaderModule, entryPoint: 'impactVertex',
+                    buffers: [{ arrayStride: 16, stepMode: 'instance',
+                        attributes: [{ shaderLocation: 0, format: 'float32x4', offset: 0 }] }]
+                },
+                fragment: {
+                    module: shaderModule,
+                    entryPoint: targets.length === 2 ? 'impactHDR' : 'impactDirect',
+                    targets: targets.map(({ format }) => ({
+                        format, blend: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { dstFactor: 'one', srcFactor: 'zero' } }
+                    }))
+                },
+                depthStencil: { format: depthTextureFormat, depthWriteEnabled: false, depthCompare: 'less-equal' }
+            });
+            return { regular: create(false), skinned: create(true), impact };
         };
         this.hdr = createPipelines('fragment', [{ format: outputTextureFormat }, { format: outputTextureFormat }]);
         this.direct = createPipelines('fragmentDirect', [{ format: renderState.canvasViewFormat }]);
@@ -319,7 +348,8 @@ export class LitRenderer {
         const pipelines = this[target];
         if (projection && view) this.frustum.update(projection, view);
 
-        pass.setBindGroup(0, this.updatePointLights(scene));
+        const frame = this.updatePointLights(scene);
+        pass.setBindGroup(0, frame);
         for (const entity of scene.entities) {
             const mesh = entity.getComponent(Mesh);
             if (!mesh) {
@@ -367,5 +397,19 @@ export class LitRenderer {
                 pass.drawIndexed(primitive.indices.length);
             }
         }
+
+        const impacts = getLaserImpacts(scene);
+        if (!impacts?.size) return;
+        let offset = 0;
+        for (const { position, progress } of impacts.values()) {
+            this.impactData.set(position, offset);
+            this.impactData[offset + 3] = progress;
+            offset += 4;
+        }
+        this.device.queue.writeBuffer(this.impactBuffer, 0, this.impactData, 0, offset);
+        pass.setPipeline(pipelines.impact);
+        pass.setBindGroup(0, frame);
+        pass.setVertexBuffer(0, this.impactBuffer);
+        pass.draw(6 * 13, impacts.size); // One flash and twelve sparks per hit.
     }
 }

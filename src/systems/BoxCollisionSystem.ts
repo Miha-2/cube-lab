@@ -76,7 +76,7 @@ export function getBoxHitDistance(origin: vec3, direction: vec3, { min, max }: B
 const movementAxes = [0, 2, 1] as const;
 
 // Check the same axis-by-axis path as clipMovingBox, including contact between frames.
-export function touchesMovingBox(box: BoxBounds, from: vec3, to: vec3, halfSize: vec3) {
+export function getMovingBoxContact(box: BoxBounds, from: vec3, to: vec3, halfSize: vec3) {
     const start = vec3.clone(from);
     for (const axis of movementAxes) {
         const overlaps = movementAxes.every(i => {
@@ -84,10 +84,17 @@ export function touchesMovingBox(box: BoxBounds, from: vec3, to: vec3, halfSize:
             return Math.min(start[i], end) - halfSize[i] <= box.max[i] &&
                 Math.max(start[i], end) + halfSize[i] >= box.min[i];
         });
-        if (overlaps) return true;
+        if (overlaps) {
+            // Stop at first contact, then project the beam centre onto the cube.
+            start[axis] = Math.max(box.min[axis] - halfSize[axis], Math.min(start[axis], box.max[axis] + halfSize[axis]));
+            for (const i of movementAxes) {
+                const center = (box.min[i] + box.max[i]) / 2;
+                start[i] = Math.max(start[i] - halfSize[i], Math.min(center, start[i] + halfSize[i]));
+            }
+            return start;
+        }
         start[axis] = to[axis];
     }
-    return false;
 }
 
 export function clipMovingBox(location: vec3, target: vec3, halfSize: vec3, obstacles: BoxBounds[]) {
