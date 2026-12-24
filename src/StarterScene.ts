@@ -6,6 +6,7 @@ import { Camera } from "./components/Camera.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Entity } from "./Entity.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
+import { connectPowerRoom } from "./PowerRoom.ts";
 import type { Scene } from "./Scene.ts";
 import { playerEyeHeight } from "./systems/GameSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
@@ -50,6 +51,7 @@ export async function createStarterScene() {
     }
     const parser = new GLTFParser();
     await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
+    connectPowerRoom(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);
     if (!scene) {
         throw Error("The exported map does not contain a playable scene.");

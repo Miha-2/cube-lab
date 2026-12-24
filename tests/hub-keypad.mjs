@@ -12,6 +12,7 @@ const { Entity } = await import('../dist/Entity.js');
 const { BoxCollider } = await import('../dist/components/BoxCollider.js');
 const { Mesh } = await import('../dist/components/Mesh.js');
 const { BasicMaterial } = await import('../dist/data/Material.js');
+const { SignalIndicator } = await import('../dist/components/SignalIndicator.js');
 const { SignalState } = await import('../dist/components/SignalState.js');
 const { SlidingDoor } = await import('../dist/components/SlidingDoor.js');
 const { Carryable } = await import('../dist/components/Carryable.js');
@@ -57,13 +58,30 @@ function weightPlate(room) {
     transform.location = transform.location.map((value, i) => value + offset[i]);
     tick();
 }
+const lit = name => scene.getEntityByName(name).getComponent(SignalIndicator).lastActive;
+const inputCable = 'R04_PlateCable_PlateLead__Cable_Straight_Emissive';
+const plateCable = 'R04_PlateToLever__Cable_Straight_Emissive';
+const doorCable = 'R04_DoorLead__Cable_Straight_Emissive';
+const doorLight = 'R04_ExitDoor__Door_Indicator_SideLeft';
 assert(!open('R03_D1') && !open('R04_ExitDoor'));
 weightPlate('R03');
 assert(open('R03_D1'));
+assert(lit(inputCable) && !lit(plateCable) && !lit(doorCable) && !lit(doorLight));
 weightPlate('R04');
+assert(lit(plateCable) && !lit(doorCable) && !lit(doorLight));
 assert(!open('R04_ExitDoor'));
 const lever = scene.getEntitiesByComponent(SignalState).find(e => /^R04_.*Lever$/.test(e.name));
 setSignalActive(scene, lever.getComponent(SignalState).id, true);
+tick();
+assert(open('R04_ExitDoor'));
+assert(lit(plateCable) && lit(doorCable) && lit(doorLight));
+const secondCube = scene.getEntityByName('R04_Cube_01').getComponent(Transform);
+const onPlate = secondCube.location;
+secondCube.location = [-12.5, 0.5, -18.5];
+tick();
+assert(lit(inputCable) && !lit(plateCable) && !lit(doorCable) && !lit(doorLight));
+assert(!open('R04_ExitDoor'));
+secondCube.location = onPlate;
 tick();
 assert(open('R04_ExitDoor'));
 
