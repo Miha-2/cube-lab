@@ -24,8 +24,8 @@ export class LitRenderer {
     private readonly meshBounds = new Map<Mesh, ReturnType<typeof getMeshBounds>>();
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
     private frameLighting?: { buffer: GPUBuffer; data: Float32Array<ArrayBuffer>; bindGroup: GPUBindGroup };
-    pipeline: GPURenderPipeline;        // for objects without skeleton
-    skinnedPipeline: GPURenderPipeline; // for objects with skeleton
+    private readonly hdr: { regular: GPURenderPipeline; skinned: GPURenderPipeline };
+    private readonly direct: { regular: GPURenderPipeline; skinned: GPURenderPipeline };
 
     // Bind groups are constructed based on the level of change
     // during the render pass execution: frame bind group is set
@@ -172,55 +172,33 @@ export class LitRenderer {
                 },
             ],
         };
-        this.pipeline = renderState.device.createRenderPipeline({
-            label: 'LitPipeline',
-            layout: pipelineLayout,
-            vertex: {
-                module: shaderModule,
-                entryPoint: 'vertex',
-                buffers: [
-                    vertexLayout
-                ]
-            },
-            fragment: {
-                module: shaderModule,
-                targets: [{ format: outputTextureFormat }, { format: outputTextureFormat }]
-            },
-            depthStencil: {
-                format: depthTextureFormat,
-                depthWriteEnabled: true,
-                depthCompare: 'less'
-            }
-        });
-
-        
-        this.skinnedPipeline = renderState.device.createRenderPipeline({
-            label: 'LitSkinnedPipeline',
-            layout: skinnedPipelineLayout,
-            vertex: {
-                module: shaderModule,
-                entryPoint: 'vertexSkinned',
-                buffers: [
-                    vertexLayout,
-                    {
-                        arrayStride: 32,
-                        attributes: [
-                            { shaderLocation: 4, format: 'uint32x4', offset: 0 },
-                            { shaderLocation: 5, format: 'float32x4', offset: 16 },
-                        ]
-                    }
-                ]
-            },
-            fragment: {
-                module: shaderModule,
-                targets: [{ format: outputTextureFormat }, { format: outputTextureFormat }]
-            },
-            depthStencil: {
-                format: depthTextureFormat,
-                depthWriteEnabled: true,
-                depthCompare: 'less'
-            }
-        });
+        const skinLayout: GPUVertexBufferLayout = {
+            arrayStride: 32,
+            attributes: [
+                { shaderLocation: 4, format: 'uint32x4', offset: 0 },
+                { shaderLocation: 5, format: 'float32x4', offset: 16 },
+            ]
+        };
+        const createPipelines = (entryPoint: string, targets: GPUColorTargetState[]) => {
+            const create = (skinned: boolean) => this.device.createRenderPipeline({
+                label: skinned ? 'LitSkinnedPipeline' : 'LitPipeline',
+                layout: skinned ? skinnedPipelineLayout : pipelineLayout,
+                vertex: {
+                    module: shaderModule,
+                    entryPoint: skinned ? 'vertexSkinned' : 'vertex',
+                    buffers: skinned ? [vertexLayout, skinLayout] : [vertexLayout]
+                },
+                fragment: { module: shaderModule, entryPoint, targets },
+                depthStencil: {
+                    format: depthTextureFormat,
+                    depthWriteEnabled: true,
+                    depthCompare: 'less'
+                }
+            });
+            return { regular: create(false), skinned: create(true) };
+        };
+        this.hdr = createPipelines('fragment', [{ format: outputTextureFormat }, { format: outputTextureFormat }]);
+        this.direct = createPipelines('fragmentDirect', [{ format: renderState.canvasViewFormat }]);
 
         // Bind Groups
 
@@ -334,10 +312,11 @@ export class LitRenderer {
     // Renders the scene in the given render pass
     // pass: render pass to draw in
     // scene: the scene to render
-    render(pass: GPURenderPassEncoder, scene: Scene,
+    render(pass: GPURenderPassEncoder, scene: Scene, target: "hdr" | "direct",
         projection: mat4 | undefined = this.camera.getComponent(Camera)?.perspectiveProjection,
         view: mat4 | null | undefined = this.camera.getComponent(Transform)?.viewMatrix
     ) {
+        const pipelines = this[target];
         if (projection && view) this.frustum.update(projection, view);
 
         pass.setBindGroup(0, this.updatePointLights(scene));
@@ -370,9 +349,9 @@ export class LitRenderer {
 
                 const skinBindGroup = this.skinBindGroups.get(entity);
                 if (!skin || !skinBindGroup || !primitive.skinVertexBuffer) {
-                    pass.setPipeline(this.pipeline);
+                    pass.setPipeline(pipelines.regular);
                 } else {
-                    pass.setPipeline(this.skinnedPipeline);
+                    pass.setPipeline(pipelines.skinned);
                     pass.setBindGroup(3, this.skinBindGroups.get(entity));
                     pass.setVertexBuffer(1, primitive.skinVertexBuffer);
                 }

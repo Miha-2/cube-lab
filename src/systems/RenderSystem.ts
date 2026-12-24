@@ -6,23 +6,28 @@ import type { Scene } from "../Scene.ts";
 // state: render state
 // scene: the scene
 export function render(state: RenderState, scene: Scene) {
-    const canvasTexture = state.context.getCurrentTexture();
+    const canvas = state.context.getCurrentTexture().createView({ format: state.canvasViewFormat });
+    const postProcessing = state.postProcessing;
     const depthView = state.sceneDepthTexture.view;
 
     const commandEncoder = state.device.createCommandEncoder();
 
-    const renderPass = commandEncoder.beginRenderPass({
-        colorAttachments: [{
-            view: state.bloom.sceneView,
-            loadOp: 'clear',
-            storeOp: 'store',
-            clearValue: [0.003, 0.005, 0.009, 1.0]
-        }, {
+    const colors: GPURenderPassColorAttachment[] = [{
+        view: postProcessing ? state.bloom.sceneView : canvas,
+        loadOp: 'clear',
+        storeOp: 'store',
+        clearValue: [0.003, 0.005, 0.009, 1.0]
+    }];
+    if (postProcessing) {
+        colors.push({
             view: state.bloom.emissionView,
             loadOp: 'clear',
             storeOp: 'store',
             clearValue: [0, 0, 0, 0]
-        }],
+        });
+    }
+    const renderPass = commandEncoder.beginRenderPass({
+        colorAttachments: colors,
         depthStencilAttachment: {
             view: depthView,
             depthStoreOp: 'discard',
@@ -32,9 +37,9 @@ export function render(state: RenderState, scene: Scene) {
         }
     });
 
-    state.litRenderer?.render(renderPass, scene);
+    state.litRenderer?.render(renderPass, scene, postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    state.bloom.render(commandEncoder, canvasTexture.createView({ format: state.canvasViewFormat }));
+    if (postProcessing) state.bloom.render(commandEncoder, canvas);
     state.device.queue.submit([commandEncoder.finish()]);
 }

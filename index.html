@@ -21,6 +21,17 @@
         display: block;
       }
 
+      #post-processing {
+        position: fixed;
+        right: 14px;
+        bottom: 12px;
+        color: rgb(255 255 255 / 55%);
+        font: 12px system-ui, sans-serif;
+        text-shadow: 0 1px 3px #000;
+        pointer-events: none;
+        user-select: none;
+      }
+
       .crosshair {
         position: fixed;
         top: 50%;
@@ -135,6 +146,7 @@
   </head>
   <body>
     <canvas id="canvas"></canvas>
+    <div id="post-processing" role="status"></div>
     <div class="crosshair" aria-hidden="true"></div>
     <div id="interaction-hint" class="interaction-hint" hidden>
       <kbd>E</kbd> <span id="interaction-action">Poberi</span>

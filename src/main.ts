@@ -93,6 +93,18 @@ resize();
 const interactionHint = document.getElementById("interaction-hint");
 const interactionAction = document.getElementById("interaction-action");
 const endingScreen = document.getElementById("ending-screen");
+const postProcessingHint = document.getElementById("post-processing")!;
+function updatePostProcessingHint() {
+    postProcessingHint.textContent = `[P] Post-processing: ${renderState.postProcessing ? "ON" : "OFF"}`;
+}
+updatePostProcessingHint();
+window.addEventListener("keydown", event => {
+    if (event.code !== "KeyP" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (keypad.isOpen || (endingScreen && !endingScreen.hidden)) return;
+    renderState.postProcessing = !renderState.postProcessing;
+    updatePostProcessingHint();
+});
+
 const exitTrigger = scene.getEntityByName("R09_ExitTrigger")?.getComponent(Transform);
 const exitBounds = exitTrigger && getWorldBoxBounds(exitTrigger);
 const renderCameraEntity = scene.getEntitiesByComponent(Camera)[0];

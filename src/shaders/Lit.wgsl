@@ -130,8 +130,7 @@ struct FragmentOutput {
     @location(1) emission: vec4f,
 }
 
-@fragment
-fn fragment(input: VertexOutput) -> FragmentOutput {
+fn shade(input: VertexOutput) -> vec4f {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
     let toCamera = camera.worldPosition.xyz - input.worldPosition;
@@ -177,5 +176,18 @@ fn fragment(input: VertexOutput) -> FragmentOutput {
         let reflection = mix(0.6 * material.environmentStrength, edgeStrength, grazing);
         color += environment * reflection * select(1.0, 1.67, isFloor);
     }
-    return FragmentOutput(vec4f(color, base.a), vec4f(material.emission, 1.0));
+    return vec4f(color, base.a);
+}
+
+@fragment
+fn fragment(input: VertexOutput) -> FragmentOutput {
+    return FragmentOutput(shade(input), vec4f(material.emission, 1.0));
+}
+
+// Map HDR light to the canvas range here when the composite pass is skipped.
+@fragment
+fn fragmentDirect(input: VertexOutput) -> @location(0) vec4f {
+    let color = shade(input);
+    let peak = max(color.r, max(color.g, color.b));
+    return vec4f(color.rgb / (1.0 + peak), color.a);
 }

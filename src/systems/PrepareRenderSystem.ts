@@ -57,7 +57,7 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
     );
     const reflectionScene = createReflectionScene(scene);
     captureEnvironment(state, environment, cameraBuffer, (pass, projection, faceView) => {
-        renderer.render(pass, reflectionScene, projection, faceView);
+        renderer.render(pass, reflectionScene, "hdr", projection, faceView);
     });
     _writeCameraBuffer(state, camera);
     state.litRenderer = renderer;
