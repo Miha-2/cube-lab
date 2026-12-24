@@ -75,7 +75,8 @@ export async function createStarterScene() {
     cameraTransform.target = vec3.add(vec3.create(), spawnPosition, [0, 0, -1]);
     cameraTransform.up = [0, 1, 0];
     camera.addComponent(cameraTransform);
-    camera.addComponent(new Camera(1, Math.PI / 3, 0.1, 100));
+    const verticalFov = 65 * Math.PI / 180;
+    camera.addComponent(new Camera(1, verticalFov, 0.1, 100));
     scene.addEntity(camera);
 
     return scene;
