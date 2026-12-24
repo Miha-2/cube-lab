@@ -52,8 +52,8 @@ export class LitRenderer {
         this.frameBindGroupLayout = renderState.device.createBindGroupLayout({
             label: 'LitFrameLayout',
             entries: [{
-                binding: 0,  // View + Projection matrix
-                visibility: GPUShaderStage.VERTEX,
+                binding: 0,  // View, projection and camera position
+                visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
                 buffer: { type: 'uniform' }
             }, {
                 binding: 1,  // Point light array

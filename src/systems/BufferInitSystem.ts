@@ -14,9 +14,9 @@ function _createCameraBuffers(state: RenderState, cameraEntity: Entity) {
         return;
     }
 
-    let projectionViewMatricesSize = 2 * 16 * 4;
+    // View and projection matrices, followed by the camera's world position.
     camera.cameraBuffer = state.device.createBuffer({
-        size: projectionViewMatricesSize,
+        size: (2 * 16 + 4) * Float32Array.BYTES_PER_ELEMENT,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM
     });
 }

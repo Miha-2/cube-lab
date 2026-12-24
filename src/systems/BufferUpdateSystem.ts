@@ -10,6 +10,9 @@ import { Skin } from "../components/Skin.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
 
 const normalMatrix = mat4.create();
+const inverseView = new Float32Array(16);
+const cameraPosition = inverseView.subarray(12, 16);
+const cameraData = new Float32Array(2 * 16 + 4);
 const uploadedTransforms = new WeakMap<GPUBuffer, mat4>();
 
 export function _writeCameraBuffer(state: RenderState, entity: Entity) {
@@ -23,11 +26,14 @@ export function _writeCameraBuffer(state: RenderState, entity: Entity) {
         console.warn("Error while writing buffers: Active camera does not have a transform! Ignoring...");
         return;
     }
-    const viewMatrix = transform.viewMatrix;
-
     if (camera.cameraBuffer) {
-        state.device.queue.writeBuffer(camera.cameraBuffer, 0, viewMatrix);
-        state.device.queue.writeBuffer(camera.cameraBuffer, 64, camera.perspectiveProjection);
+        const viewMatrix = transform.viewMatrix;
+        // The inverse view transforms the camera origin into world space.
+        if (!viewMatrix || !mat4.invert(inverseView, viewMatrix)) return;
+        cameraData.set(viewMatrix, 0);
+        cameraData.set(camera.perspectiveProjection, 16);
+        cameraData.set(cameraPosition, 32);
+        state.device.queue.writeBuffer(camera.cameraBuffer, 0, cameraData);
     } else {
         console.warn("Camera buffer was not initialized! Ignoring...");
     }

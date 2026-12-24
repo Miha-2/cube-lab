@@ -23,7 +23,8 @@ struct VertexOutput {
 
 struct Camera {
     view: mat4x4f,
-    projection: mat4x4f
+    projection: mat4x4f,
+    worldPosition: vec4f,
 }
 
 struct Model {
@@ -86,6 +87,8 @@ fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
 fn fragment(input: VertexOutput) -> @location(0) vec4f {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
+    let toCamera = camera.worldPosition.xyz - input.worldPosition;
+    let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));
     var direct = vec3f(0.0);
     for (var i = 0u; i < arrayLength(&pointLights); i++) {
         let light = pointLights[i];
@@ -100,11 +103,18 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         }
         let safeDistanceSquared = max(distanceSquared, 0.0001);
         let lightDirection = toLight * inverseSqrt(safeDistanceSquared);
-        let diffuse = max(dot(normal, lightDirection), 0.0);
+        let diffuse = dot(normal, lightDirection);
+        if (diffuse <= 0.0) {
+            continue;
+        }
+        // Phong highlight peaks when the reflection points toward the camera.
+        let reflected = reflect(-lightDirection, normal);
+        let specular = pow(max(dot(reflected, viewDirection), 0.0), 32.0);
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
-        direct += light.colorInvRangeSquared.rgb * (diffuse * light.positionIntensity.w * rangeFactor / safeDistanceSquared);
+        let radiance = light.colorInvRangeSquared.rgb * (light.positionIntensity.w * rangeFactor / safeDistanceSquared);
+        direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
-    let color = base.rgb * (vec3f(0.05) + direct * 0.22) + material.emission.rgb * 1.1;
+    let color = base.rgb * 0.05 + direct * 0.22 + material.emission.rgb * 1.1;
     // Compress bright colors with one factor so their RGB ratios stay intact.
     let peak = max(color.r, max(color.g, color.b));
     return vec4f(color / (1.0 + peak), base.a);
