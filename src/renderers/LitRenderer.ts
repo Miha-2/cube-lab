@@ -184,7 +184,7 @@ export class LitRenderer {
             },
             fragment: {
                 module: shaderModule,
-                targets: [{ format: outputTextureFormat }]
+                targets: [{ format: outputTextureFormat }, { format: outputTextureFormat }]
             },
             depthStencil: {
                 format: depthTextureFormat,
@@ -213,7 +213,7 @@ export class LitRenderer {
             },
             fragment: {
                 module: shaderModule,
-                targets: [{ format: outputTextureFormat }]
+                targets: [{ format: outputTextureFormat }, { format: outputTextureFormat }]
             },
             depthStencil: {
                 format: depthTextureFormat,

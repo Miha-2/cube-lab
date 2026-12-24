@@ -125,8 +125,13 @@ fn boxProjectedDirection(position: vec3f, direction: vec3f, room: RoomBounds) ->
     return position + direction * t - center;
 }
 
+struct FragmentOutput {
+    @location(0) scene: vec4f,
+    @location(1) emission: vec4f,
+}
+
 @fragment
-fn fragment(input: VertexOutput) -> @location(0) vec4f {
+fn fragment(input: VertexOutput) -> FragmentOutput {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
     let toCamera = camera.worldPosition.xyz - input.worldPosition;
@@ -161,7 +166,9 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         let direction = reflect(-viewDirection, normal);
         let room = reflectionRoom(input.worldPosition.xz);
         let lookup = boxProjectedDirection(input.worldPosition, direction, roomBounds[room]);
-        let environment = textureSampleLevel(environmentMap, environmentSampler, lookup, room, 0.0).rgb;
+        let captured = textureSampleLevel(environmentMap, environmentSampler, lookup, room, 0.0).rgb;
+        // Keep the original reflection intensity now that the cube stores linear HDR color.
+        let environment = captured / (1.0 + max(captured.r, max(captured.g, captured.b)));
         // Keep rough surfaces subdued even when viewed at a grazing angle.
         let grazing = pow(1.0 - clamp(dot(viewDirection, normal), 0.0, 1.0), 5.0);
         let edgeStrength = min(5.0 * material.environmentStrength, 1.0);
@@ -170,7 +177,5 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         let reflection = mix(0.6 * material.environmentStrength, edgeStrength, grazing);
         color += environment * reflection * select(1.0, 1.67, isFloor);
     }
-    // Compress bright colors with one factor so their RGB ratios stay intact.
-    let peak = max(color.r, max(color.g, color.b));
-    return vec4f(color / (1.0 + peak), base.a);
+    return FragmentOutput(vec4f(color, base.a), vec4f(material.emission, 1.0));
 }

@@ -50,7 +50,7 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
         scene,
         camera,
         state.sceneDepthTexture.texture.format,
-        state.canvasViewFormat,
+        state.bloom.format,
         state,
         environment.view,
         environment.bounds

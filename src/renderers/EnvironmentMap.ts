@@ -18,7 +18,7 @@ export function createEnvironmentMap(state: RenderState, probes: ReflectionProbe
     const texture = state.device.createTexture({
         label: 'Static room reflections',
         size: [faceSize, faceSize, faces.length * probes.length],
-        format: state.canvasViewFormat,
+        format: state.bloom.format,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
     });
     const bounds = state.device.createBuffer({
@@ -55,6 +55,13 @@ export function captureEnvironment(
         usage: GPUTextureUsage.RENDER_ATTACHMENT
     });
     const depthView = depth.createView();
+    // The lit pipeline also writes emission. Only the scene color is kept for reflections.
+    const emission = device.createTexture({
+        size: [faceSize, faceSize],
+        format: environment.texture.format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT
+    });
+    const emissionView = emission.createView();
     const projection = mat4.perspectiveZO(mat4.create(), Math.PI / 2, 1, 0.05, 100);
     // Cube sampling uses the opposite horizontal axis to a right-handed lookAt view.
     projection[0] *= -1;
@@ -75,6 +82,8 @@ export function captureEnvironment(
             colorAttachments: [{
                 view: capture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
                 loadOp: 'clear', storeOp: 'store', clearValue: [0.003, 0.005, 0.009, 1]
+            }, {
+                view: emissionView, loadOp: 'clear', storeOp: 'discard'
             }],
             depthStencilAttachment: {
                 view: depthView, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1
@@ -88,6 +97,7 @@ export function captureEnvironment(
     encoder.copyTextureToTexture({ texture: capture }, { texture: environment.texture }, size);
     device.queue.submit([encoder.finish()]);
     capture.destroy();
+    emission.destroy();
     depth.destroy();
 }
 

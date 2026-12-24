@@ -13,10 +13,15 @@ export function render(state: RenderState, scene: Scene) {
 
     const renderPass = commandEncoder.beginRenderPass({
         colorAttachments: [{
-            view: canvasTexture.createView({ format: state.canvasViewFormat }),
+            view: state.bloom.sceneView,
             loadOp: 'clear',
             storeOp: 'store',
             clearValue: [0.003, 0.005, 0.009, 1.0]
+        }, {
+            view: state.bloom.emissionView,
+            loadOp: 'clear',
+            storeOp: 'store',
+            clearValue: [0, 0, 0, 0]
         }],
         depthStencilAttachment: {
             view: depthView,
@@ -30,5 +35,6 @@ export function render(state: RenderState, scene: Scene) {
     state.litRenderer?.render(renderPass, scene);
 
     renderPass.end();
+    state.bloom.render(commandEncoder, canvasTexture.createView({ format: state.canvasViewFormat }));
     state.device.queue.submit([commandEncoder.finish()]);
 }

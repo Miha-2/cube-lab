@@ -1,4 +1,5 @@
 import type { LitRenderer } from "./renderers/LitRenderer.ts";
+import { BloomRenderer } from "./renderers/BloomRenderer.ts";
 
 
 // A bundle of render texture and its view, used for texture storage.
@@ -22,6 +23,7 @@ export class RenderState {
     // Textures
 
     sceneDepthTexture: RenderTexture;
+    readonly bloom: BloomRenderer;
     imageTextures: Map<ImageBitmap, RenderTexture> = new Map();
     // NOTE: Only a single default sampler is used!
     // You will need to modify this if you want to use a different sampler for some textures.
@@ -47,6 +49,7 @@ export class RenderState {
         this.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
         this.canvasViewFormat = this.canvasFormat === 'bgra8unorm' ? 'bgra8unorm-srgb' : 'rgba8unorm-srgb';
         this.configureCanvas();
+        this.bloom = new BloomRenderer(device, this.canvasViewFormat, canvas.width, canvas.height);
 
         // Initialize textures
 
@@ -109,6 +112,7 @@ export class RenderState {
     // width: Canvas width
     // height: Canvas height
     updateRenderTextureSizes(width: number, height: number) {
+        this.bloom.resize(width, height);
         this.sceneDepthTexture.texture.destroy();
 
         this.sceneDepthTexture.texture = this.device.createTexture({
