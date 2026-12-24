@@ -11,6 +11,7 @@ import { playerEyeHeight } from "./systems/GameSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
 import { syncBoxColliders } from "./systems/BoxCollisionSystem.ts";
 import { updateSignalIndicators } from "./systems/SignalSystem.ts";
+import { initializeHub } from "./systems/HubSystem.ts";
 
 function addMapColliders(scene: Scene) {
     const proxies = scene.getEntitiesByComponent(BoxCollider);
@@ -55,6 +56,7 @@ export async function createStarterScene() {
     }
     computeTransforms(scene);
     addMapColliders(scene);
+    initializeHub(scene, parser.data);
     updateSignalIndicators(scene);
 
     const spawn = scene.getEntityByName("R01_PlayerSpawn")?.getComponent(Transform);

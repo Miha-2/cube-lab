@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const events = new Map();
+globalThis.window = { addEventListener(type, callback) { events.set(type, callback); } };
+globalThis.ImageData = class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
+globalThis.createImageBitmap = async image => image;
+globalThis.fetch = async () => new Response(await readFile(new URL('../data/map/map.glb', import.meta.url)));
+
+const { createStarterScene } = await import('../dist/StarterScene.js');
+const { Transform, TransformType } = await import('../dist/components/Transform.js');
+const { Entity } = await import('../dist/Entity.js');
+const { BoxCollider } = await import('../dist/components/BoxCollider.js');
+const { Mesh } = await import('../dist/components/Mesh.js');
+const { BasicMaterial } = await import('../dist/data/Material.js');
+const { SignalState } = await import('../dist/components/SignalState.js');
+const { SlidingDoor } = await import('../dist/components/SlidingDoor.js');
+const { Carryable } = await import('../dist/components/Carryable.js');
+const { updateGame } = await import('../dist/systems/GameSystem.js');
+const { updatePressurePlates } = await import('../dist/systems/PressurePlateSystem.js');
+const { PressurePlate } = await import('../dist/components/PressurePlate.js');
+const { getWorldBoxBounds, getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
+const { submitHubCode } = await import('../dist/systems/HubSystem.js');
+const { setSignalActive } = await import('../dist/systems/SignalSystem.js');
+
+const scene = await createStarterScene();
+const camera = scene.getEntityByName('PlayerCamera').getComponent(Transform);
+const pad = scene.getEntityByName('R02_FourDigitKeypad').getComponent(SignalState);
+const status = scene.entities.find(e => e.name?.startsWith('R02_FourDigitKeypad__') && e.name.endsWith('_Status'));
+const led = status.getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial)[0].material;
+const away = { min: [10, 0, -13], max: [10.6, 1.8, -12.4] };
+const tick = () => updatePressurePlates(scene, away, 1);
+const open = name => {
+    const panels = scene.getEntitiesByComponent(SlidingDoor).filter(e => e.parent.name === name);
+    assert.equal(panels.length, 2, name);
+    return panels.every(e => Math.abs(e.getComponent(Transform).location[0] - e.getComponent(SlidingDoor).openX) < 0.0001);
+};
+const cross = (start, end) => {
+    const next = [...end];
+    resolvePlayerBoxMovement(getPlayerBoxContacts(scene, start, 1.7, 0.3, 0.1), start, next);
+    return next;
+};
+const crossGate = () => cross([10, 1.7, -17], [10, 1.7, -19])[2];
+tick();
+assert(open('R02_PowerDoor') && open('R02_StorageDoor'));
+assert.equal(cross([7, 1.7, -15], [5, 1.7, -15])[0], 5);
+assert.equal(cross([13, 1.7, -15], [15, 1.7, -15])[0], 15);
+assert(crossGate() > -18);
+
+function weightPlate(room) {
+    const plate = scene.getEntitiesByComponent(PressurePlate).find(e => e.parent.name === room + '_PressurePlate');
+    const surface = getWorldBoxBounds(plate.getComponent(PressurePlate).collider);
+    const cube = scene.getEntitiesByComponent(Carryable).find(e => e.name.startsWith(room + '_'));
+    const bounds = getWorldBoxBounds(cube.getComponent(Carryable).collider);
+    const offset = [0, 1, 2].map(i => (surface.min[i] + surface.max[i] - bounds.min[i] - bounds.max[i]) / 2);
+    offset[1] = surface.max[1] - bounds.min[1];
+    const transform = cube.getComponent(Transform);
+    transform.location = transform.location.map((value, i) => value + offset[i]);
+    tick();
+}
+assert(!open('R03_D1') && !open('R04_ExitDoor'));
+weightPlate('R03');
+assert(open('R03_D1'));
+weightPlate('R04');
+assert(!open('R04_ExitDoor'));
+const lever = scene.getEntitiesByComponent(SignalState).find(e => /^R04_.*Lever$/.test(e.name));
+setSignalActive(scene, lever.getComponent(SignalState).id, true);
+tick();
+assert(open('R04_ExitDoor'));
+
+camera.location = [12.37, 1.7, -13];
+camera.target = [12.37, 0.92, -17.2];
+assert.equal(updateGame(scene, 0), undefined, 'Out of reach');
+camera.location = [12.37, 1.7, -15.5];
+assert.equal(updateGame(scene, 0), 'keypad');
+const wall = new Entity();
+const obstacle = new Transform(TransformType.Free);
+obstacle.location = [12.37, 1.2, -16.3];
+obstacle.scale = [0.6, 1.2, 0.1];
+wall.addComponent(obstacle);
+wall.addComponent(new BoxCollider());
+scene.addEntity(wall);
+assert.equal(updateGame(scene, 0), undefined, 'A wall blocks keypad interaction');
+scene.removeEntity(wall);
+events.get('keydown')({ code: 'KeyE', repeat: false });
+assert.equal(updateGame(scene, 0), 'openKeypad');
+assert.equal(updateGame(scene, 0), 'keypad');
+assert(!submitHubCode(scene, '0000'));
+assert(!pad.active);
+assert(led.emission[0] > 0 && led.emission[1] === 0, 'Wrong code keeps the red LED');
+assert(crossGate() > -18);
+assert(submitHubCode(scene, '7249'));
+assert(pad.active);
+assert.equal(led.emission[1], 2, 'The keypad turns green');
+tick();
+assert(open('R02_CenterGate'));
+assert.equal(crossGate(), -19);
+assert.equal(updateGame(scene, 0), undefined, 'Solved keypad stays unlocked');
+console.log('PASS: hub routes, Power controls, keypad reach, retry, persistent unlock and gate colliders.');

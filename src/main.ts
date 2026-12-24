@@ -14,6 +14,8 @@ import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
 import { initializeCameraControls, reachedExit, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
+import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
+import { createKeypadDialog } from "./KeypadDialog.ts";
 
 
 // Create sample scene
@@ -57,6 +59,7 @@ await prepareRendering(renderState, scene);
 // Events
 
 initializeCameraControls(canvas);
+const keypad = createKeypadDialog(scene, canvas);
 
 function resize() {
     if (!canvas) {
@@ -97,19 +100,23 @@ const renderCamera = renderCameraEntity?.getComponent(Camera);
 const renderCameraTransform = renderCameraEntity?.getComponent(Transform);
 const viewProjection = mat4.create();
 const clipPoint = vec4.create();
-let lastCubeAction: ReturnType<typeof updateGame>;
+const actionLabels = {
+    pickup: "Poberi", drop: "Odloži", leverOn: "Vklopi ročico", leverOff: "Izklopi ročico",
+    keypad: "Vnesi kodo"
+};
 
-function updateInteractionHint(cubeAction: ReturnType<typeof updateGame>) {
+function updateInteractionHint(action: ReturnType<typeof updateGame>) {
     if (!interactionHint || !interactionAction) return;
-    const cubeCollider = cubeAction === "leverOn" || cubeAction === "leverOff"
+    const collider = action === "leverOn" || action === "leverOff"
         ? getLeverInteractionTarget(scene) : getCubeInteractionTarget(scene);
+    const bounds = action === "keypad" ? getKeypadInteractionTarget(scene) : collider && getWorldBoxBounds(collider);
     const view = renderCameraTransform?.viewMatrix;
-    if (!cubeAction || !cubeCollider || !renderCamera || !view) {
+    if (!action || action === "openKeypad" || !bounds || !renderCamera || !view) {
         interactionHint.hidden = true;
         return;
     }
 
-    const { min, max } = getWorldBoxBounds(cubeCollider);
+    const { min, max } = bounds;
     mat4.multiply(viewProjection, renderCamera.perspectiveProjection, view);
     let left = Infinity;
     let right = -Infinity;
@@ -139,11 +146,7 @@ function updateInteractionHint(cubeAction: ReturnType<typeof updateGame>) {
     const rect = renderState.canvas.getBoundingClientRect();
     interactionHint.style.left = `${rect.left + (center + 1) * rect.width / 2}px`;
     interactionHint.style.top = `${rect.top + (1 - top) * rect.height / 2}px`;
-    if (cubeAction !== lastCubeAction) {
-        interactionAction.textContent = cubeAction === "leverOn" ? "Vklopi ročico"
-            : cubeAction === "leverOff" ? "Izklopi ročico" : cubeAction === "drop" ? "Odloži" : "Poberi";
-        lastCubeAction = cubeAction;
-    }
+    if (interactionAction.textContent !== actionLabels[action]) interactionAction.textContent = actionLabels[action];
     interactionHint.hidden = false;
 }
 
@@ -156,8 +159,14 @@ function update(timestamp: number) {
     const dt = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
 
+    if (keypad.isOpen) {
+        requestAnimationFrame(update);
+        return;
+    }
+
     animateScene(scene, dt);
-    const cubeAction = updateGame(scene, dt);
+    const action = updateGame(scene, dt);
+    if (action === "openKeypad") keypad.open();
     if (endingScreen && exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {
         if (document.pointerLockElement === canvas) document.exitPointerLock();
         endingScreen.hidden = false;
@@ -165,7 +174,7 @@ function update(timestamp: number) {
         return;
     }
     computeTransforms(scene);
-    updateInteractionHint(cubeAction);
+    updateInteractionHint(action);
     computeSkins(scene);
     updateBuffers(renderState, scene);
 

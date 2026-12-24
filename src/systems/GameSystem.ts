@@ -8,6 +8,7 @@ import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updatePressurePlates } from "./PressurePlateSystem.ts";
 import { updateLever } from "./LeverSystem.ts";
+import { canUseKeypad } from "./HubSystem.ts";
 
 const cameraSpeed = 7;
 const maxStepHeight = 0.12;
@@ -38,18 +39,26 @@ function clearMouseMovement() {
     mouseY = 0;
 }
 
+let inputPaused = false;
+export function setGameInputPaused(paused: boolean) {
+    inputPaused = paused;
+    resetInput();
+}
+
 window.addEventListener("keydown", (event) => {
+    if (inputPaused) return;
     heldKeys.add(event.code);
     if (event.code === "Space" && !event.repeat) jumpRequested = true;
     if (event.code === "KeyE" && !event.repeat) interactRequested = true;
 });
 window.addEventListener("keyup", (event) => heldKeys.delete(event.code));
-window.addEventListener("blur", () => {
+function resetInput() {
     heldKeys.clear();
     jumpRequested = false;
     interactRequested = false;
     clearMouseMovement();
-});
+}
+window.addEventListener("blur", resetInput);
 
 export function initializeCameraControls(canvas: HTMLCanvasElement) {
     canvas.addEventListener("click", async () => {
@@ -65,7 +74,7 @@ export function initializeCameraControls(canvas: HTMLCanvasElement) {
     document.addEventListener("pointerlockchange", clearMouseMovement);
 
     document.addEventListener("mousemove", (event) => {
-        if (document.pointerLockElement !== canvas) return;
+        if (inputPaused || document.pointerLockElement !== canvas) return;
 
         // Collect mouse movement between frames.
         mouseX += event.movementX;
@@ -189,16 +198,19 @@ export function updateGame(scene: Scene, dt: number) {
     updateCameraMovement(scene, transform, dt);
 
     const [x, y, z] = transform.location;
-    // One E press goes to the lever or the cube, in that order.
-    const leverAction = updateLever(scene, transform, interactRequested);
+    // A single E press can only activate one target.
+    const keypad = canUseKeypad(scene, transform);
+    const openKeypad = keypad && interactRequested;
+    const leverAction = updateLever(scene, transform, interactRequested && !keypad);
     const cubeAction = updateCubeCarry(scene, transform, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
-    }, interactRequested && !leverAction, dt);
+    }, interactRequested && !keypad && !leverAction, dt);
     interactRequested = false;
     updatePressurePlates(scene, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
     }, dt);
+    if (keypad) return openKeypad ? "openKeypad" : "keypad";
     return leverAction ?? cubeAction;
 }

@@ -81,6 +81,56 @@
         text-align: center;
         font: 700 clamp(1.25rem, 3vw, 2.5rem) / 1.2 system-ui, sans-serif;
       }
+      #keypad {
+        width: min(300px, calc(100vw - 64px));
+        padding: 22px;
+        border: 1px solid #416477;
+        border-top: 3px solid #65ebff;
+        border-radius: 12px;
+        background: #101b25;
+        color: #eefaff;
+        font: 500 15px/1.35 system-ui, sans-serif;
+        box-shadow: 0 16px 70px #0009;
+      }
+      #keypad::backdrop { background: #030811a8; }
+      #keypad header { display: flex; align-items: center; justify-content: space-between; }
+      #keypad h2 { font-size: 20px; margin: 0; outline: none; }
+      #keypad button {
+        border: 1px solid #3c5264;
+        border-radius: 6px;
+        background: #1d3040;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+      }
+      #keypad header button { padding: 4px 10px; font-size: 13px; }
+      .keypad-digits {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        margin-top: 18px;
+        background: #07121a;
+        border-radius: 6px;
+        text-align: center;
+        padding: 12px 0;
+      }
+      .keypad-digits div { color: #ffbd52; }
+      .keypad-digits div + div { color: #68eaff; border-left: 1px solid #31495c; }
+      .keypad-digits small { display: block; font-size: 11px; letter-spacing: 0.14em; }
+      .keypad-digits span { display: inline-block; width: 1em; font: 600 32px/1.2 monospace; }
+      #keypad [role=status] { color: #b7cbd7; text-align: center; font-size: 14px; line-height: 34px; min-height: 34px; }
+      #keypad.invalid [role=status] { color: #ff7584; }
+      #keypad.invalid .keypad-digits { box-shadow: inset 0 0 0 2px #ff445e; }
+      @media (prefers-reduced-motion: no-preference) {
+        #keypad.invalid .keypad-digits { animation: wrong-code 420ms ease-out; }
+        @keyframes wrong-code { from { background: #a01832; } to { background: #07121a; } }
+      }
+      .keypad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+      #keypad .keypad-keys button { height: clamp(36px, 7vh, 52px); font-size: 19px; }
+      #keypad button[data-key=confirm] { background: #75e8fa; color: #0c202a; font-weight: 700; }
+      #keypad button:disabled { opacity: 0.4; cursor: default; }
+      #keypad button:enabled:hover { border-color: #8feeff; filter: brightness(1.25); }
+      #keypad button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+      body:has(#keypad[open]) .crosshair { visibility: hidden; }
     </style>
   </head>
   <body>
@@ -92,6 +142,31 @@
     <section id="ending-screen" class="ending-screen" aria-labelledby="ending-title" tabindex="-1" hidden>
       <h1 id="ending-title">Pobegnil si!</h1>
     </section>
+    <dialog id="keypad" aria-labelledby="keypad-title">
+      <header>
+        <h2 id="keypad-title" tabindex="-1" autofocus>Osrednja vrata</h2>
+        <button data-key="cancel" aria-label="Zapri tipkovnico">Esc</button>
+      </header>
+      <div class="keypad-digits">
+        <div><small>POWER</small><span>–</span><span>–</span></div>
+        <div><small>STORAGE</small><span>–</span><span>–</span></div>
+      </div>
+      <div role="status" aria-live="polite"></div>
+      <div class="keypad-keys">
+        <button data-key="1">1</button>
+        <button data-key="2">2</button>
+        <button data-key="3">3</button>
+        <button data-key="4">4</button>
+        <button data-key="5">5</button>
+        <button data-key="6">6</button>
+        <button data-key="7">7</button>
+        <button data-key="8">8</button>
+        <button data-key="9">9</button>
+        <button data-key="erase" aria-label="Izbriši zadnjo števko">⌫</button>
+        <button data-key="0">0</button>
+        <button data-key="confirm" disabled>Enter</button>
+      </div>
+    </dialog>
     <script type="importmap">
       {
         "imports": {
