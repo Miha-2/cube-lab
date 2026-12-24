@@ -187,21 +187,26 @@ export class GLTFParser {
         if (nodeSpec.mesh !== undefined && !collisionOnly) {
             let mesh = await this.parseMesh(nodeSpec.mesh);
             if (mesh) {
-                if (extras?.state_indicator === "grey" || extras?.state_indicator === "red") {
-                    // Meshes and materials are cached by glTF; give each indicator its own state.
+                const isCube = extras?.game_type === "cube";
+                const indicator = extras?.state_indicator === "grey" || extras?.state_indicator === "red"
+                    ? new SignalIndicator(extras.state_indicator) : undefined;
+                if (isCube || indicator) {
+                    // Cubes and indicators share glTF materials with unrelated pieces of the map.
                     const instance = new Mesh();
                     for (const primitives of mesh.primitives.values()) for (const primitive of primitives) {
                         const source = primitive.material;
                         if (!(source instanceof BasicMaterial)) continue;
                         const material = new BasicMaterial(source.baseTexture, vec4.clone(source.baseColor));
                         material.emission = vec4.clone(source.emission);
+                        const reflectiveShell = isCube && vec4.squaredLength(source.emission) === 0;
+                        material.environmentStrength = reflectiveShell ? 0.035 : source.environmentStrength;
                         instance.addPrimitive(new Primitive(primitive.vertices, primitive.indices, material, primitive.skinVertices));
                     }
                     mesh = instance;
-                    nodeEntity.addComponent(new SignalIndicator(extras.state_indicator));
+                    if (indicator) nodeEntity.addComponent(indicator);
                 }
                 nodeEntity.addComponent(mesh);
-                if (nodeSpec.extras?.game_type === "cube") {
+                if (isCube) {
                     nodeEntity.addComponent(new Carryable());
                 }
             }
@@ -563,6 +568,10 @@ export class GLTFParser {
             : await createTempTexture();
         const factor = pbrSpec?.baseColorFactor ?? [1, 1, 1, 1];
         const material = new BasicMaterial(texture, vec4.fromValues(...factor));
+        // Smooth non-metals reflect a small fraction of the environment as well.
+        const metallic = pbrSpec?.metallicFactor ?? 1;
+        const roughness = pbrSpec?.roughnessFactor ?? 1;
+        material.environmentStrength = (0.04 + 0.96 * metallic) * (1 - roughness);
         const emission = materialSpec.emissiveFactor ?? [0, 0, 0];
         const strength = materialSpec.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
         material.emission = vec4.fromValues(emission[0] * strength, emission[1] * strength, emission[2] * strength, 0);

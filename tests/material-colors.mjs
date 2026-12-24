@@ -17,6 +17,7 @@ try {
         { pbrMetallicRoughness: { baseColorFactor: factor, baseColorTexture: { index: 0 } } },
         { emissiveFactor: [0.1, 0.5, 1], extensions: { KHR_materials_emissive_strength: { emissiveStrength: 2 } } },
         { emissiveFactor: [1, 0.25, 0] },
+        { pbrMetallicRoughness: { metallicFactor: 0.5, roughnessFactor: 0.25 }, emissiveFactor: [1, 0.25, 0] },
     ] }), '');
     const plain = await parser.parseMaterial(0);
     assert.deepEqual([...plain.baseTexture.data], [255, 255, 255, 255], 'Factor must not also be baked into the texture');
@@ -25,6 +26,16 @@ try {
     assert.deepEqual([...defaultMaterial.baseTexture.data], [255, 255, 255, 255]);
     assert.deepEqual([...defaultMaterial.baseColor], [1, 1, 1, 1]);
     assert.deepEqual([...defaultMaterial.emission], [0, 0, 0, 0]);
+    assert.equal(defaultMaterial.environmentStrength, 0);
+    const polished = await parser.parseMaterial(5);
+    assert.ok(Math.abs(polished.environmentStrength - 0.39) < 0.000001);
+    const { _writeMaterialBuffer } = await server.ssrLoadModule('/src/systems/BufferUpdateSystem.ts');
+    const packed = new Float32Array(8);
+    polished.uniformBuffer = {};
+    const queue = { writeBuffer(buffer, offset, data) { packed.set(data, offset / 4); } };
+    const mesh = { getPrimitivesByMaterial: () => [{ material: polished }] };
+    _writeMaterialBuffer({ device: { queue } }, { getComponent: () => mesh });
+    assert.deepEqual(packed, new Float32Array([1, 1, 1, 1, 1, 0.25, 0, 0.39]));
     const glowing = await parser.parseMaterial(3);
     [0.2, 1, 2, 0].forEach((value, i) => assert.ok(Math.abs(glowing.emission[i] - value) < 0.000001));
     assert.deepEqual([...(await parser.parseMaterial(4)).emission], [1, 0.25, 0, 0]);

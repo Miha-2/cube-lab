@@ -39,11 +39,20 @@ struct PointLight {
 
 struct Material {
     baseColorFactor: vec4f,
-    emission: vec4f,
+    emission: vec3f,
+    environmentStrength: f32,
+}
+
+struct RoomBounds {
+    low: vec3f,
+    high: vec3f,
 }
 
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(0) @binding(1) var<storage, read> pointLights: array<PointLight>;
+@group(0) @binding(2) var environmentMap: texture_cube_array<f32>;
+@group(0) @binding(3) var environmentSampler: sampler;
+@group(0) @binding(4) var<storage, read> roomBounds: array<RoomBounds>;
 @group(1) @binding(0) var<uniform> model: Model;
 @group(2) @binding(0) var<uniform> material: Material;
 @group(2) @binding(1) var baseTexture: texture_2d<f32>;
@@ -83,6 +92,39 @@ fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
     return makeVertexOutput(skin * vec4f(input.position, 1.0), normal, input.uv);
 }
 
+// Select by surface position so both rooms can be visible through an open door.
+fn reflectionRoom(position: vec2f) -> u32 {
+    var closest = 0u;
+    var best = 1e30;
+    for (var i = 0u; i < arrayLength(&roomBounds); i++) {
+        let bounds = roomBounds[i];
+        let delta = position - clamp(position, bounds.low.xz, bounds.high.xz);
+        let distanceSquared = dot(delta, delta);
+        if (distanceSquared == 0.0) {
+            return i;
+        }
+        // In connecting corridors use the nearest room.
+        if (distanceSquared < best) {
+            closest = i;
+            best = distanceSquared;
+        }
+    }
+    return closest;
+}
+
+// Project the reflected ray onto the room, then look up that hit from the capture center.
+fn boxProjectedDirection(position: vec3f, direction: vec3f, room: RoomBounds) -> vec3f {
+    let wall = select(room.low, room.high, direction > vec3f(0.0));
+    let distances = (wall - position) / max(abs(direction), vec3f(0.000001)) * sign(direction);
+    let exit = select(distances, vec3f(1e30), abs(direction) < vec3f(0.000001));
+    let t = min(exit.x, min(exit.y, exit.z));
+    if (t <= 0.0 || all(room.low == room.high)) {
+        return direction;
+    }
+    let center = (room.low + room.high) * 0.5;
+    return position + direction * t - center;
+}
+
 @fragment
 fn fragment(input: VertexOutput) -> @location(0) vec4f {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
@@ -114,7 +156,20 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
         let radiance = light.colorInvRangeSquared.rgb * (light.positionIntensity.w * rangeFactor / safeDistanceSquared);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
-    let color = base.rgb * 0.05 + direct * 0.22 + material.emission.rgb * 1.1;
+    var color = base.rgb * 0.05 + direct * 0.22 + material.emission * 1.1;
+    if (material.environmentStrength > 0.0) {
+        let direction = reflect(-viewDirection, normal);
+        let room = reflectionRoom(input.worldPosition.xz);
+        let lookup = boxProjectedDirection(input.worldPosition, direction, roomBounds[room]);
+        let environment = textureSampleLevel(environmentMap, environmentSampler, lookup, room, 0.0).rgb;
+        // Keep rough surfaces subdued even when viewed at a grazing angle.
+        let grazing = pow(1.0 - clamp(dot(viewDirection, normal), 0.0, 1.0), 5.0);
+        let edgeStrength = min(5.0 * material.environmentStrength, 1.0);
+        // The floor tiles and their recessed seams share materials with the walls.
+        let isFloor = normal.y > 0.99 && abs(input.worldPosition.y) < 0.01;
+        let reflection = mix(0.6 * material.environmentStrength, edgeStrength, grazing);
+        color += environment * reflection * select(1.0, 1.67, isFloor);
+    }
     // Compress bright colors with one factor so their RGB ratios stay intact.
     let peak = max(color.r, max(color.g, color.b));
     return vec4f(color / (1.0 + peak), base.a);

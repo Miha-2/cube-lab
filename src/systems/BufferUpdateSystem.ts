@@ -13,6 +13,7 @@ const normalMatrix = mat4.create();
 const inverseView = new Float32Array(16);
 const cameraPosition = inverseView.subarray(12, 16);
 const cameraData = new Float32Array(2 * 16 + 4);
+const emissionAndReflection = new Float32Array(4);
 const uploadedTransforms = new WeakMap<GPUBuffer, mat4>();
 
 export function _writeCameraBuffer(state: RenderState, entity: Entity) {
@@ -116,7 +117,9 @@ export function _writeMaterialBuffer(state: RenderState, entity: Entity) {
         }
 
         state.device.queue.writeBuffer(material.uniformBuffer, 0, material.baseColor);
-        state.device.queue.writeBuffer(material.uniformBuffer, 16, material.emission);
+        emissionAndReflection.set(material.emission);
+        emissionAndReflection[3] = material.environmentStrength;
+        state.device.queue.writeBuffer(material.uniformBuffer, 16, emissionAndReflection);
     }
 }
 

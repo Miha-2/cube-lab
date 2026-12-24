@@ -1,4 +1,9 @@
 import { Camera } from "../components/Camera.ts";
+import { Transform } from "../components/Transform.ts";
+import { mat4, vec3 } from "gl-matrix";
+import { captureEnvironment, createEnvironmentMap } from "../renderers/EnvironmentMap.ts";
+import { createReflectionScene, getRoomProbes } from "../MapReflections.ts";
+import { _writeCameraBuffer } from "./BufferUpdateSystem.ts";
 import { Mesh } from "../components/Mesh.ts";
 import { BasicMaterial } from "../data/Material.ts";
 import { LitRenderer } from "../renderers/LitRenderer.ts";
@@ -29,11 +34,31 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
     console.log("Preparing renderers...");
     
     const camera = scene.getEntitiesByComponent(Camera)[0];
-    state.litRenderer = new LitRenderer(
+    const view = camera?.getComponent(Transform)?.viewMatrix;
+    const cameraBuffer = camera?.getComponent(Camera)?.cameraBuffer;
+    const inverseView = mat4.create();
+    if (!cameraBuffer || !view || !mat4.invert(inverseView, view)) {
+        throw Error("Environment capture requires a valid camera.");
+    }
+    const probes = getRoomProbes(scene);
+    if (probes.length === 0) {
+        const position = mat4.getTranslation(vec3.create(), inverseView);
+        probes.push({ min: position, max: position });
+    }
+    const environment = createEnvironmentMap(state, probes);
+    const renderer = new LitRenderer(
         scene,
         camera,
         state.sceneDepthTexture.texture.format,
         state.canvasViewFormat,
-        state
+        state,
+        environment.view,
+        environment.bounds
     );
+    const reflectionScene = createReflectionScene(scene);
+    captureEnvironment(state, environment, cameraBuffer, (pass, projection, faceView) => {
+        renderer.render(pass, reflectionScene, projection, faceView);
+    });
+    _writeCameraBuffer(state, camera);
+    state.litRenderer = renderer;
 }

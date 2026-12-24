@@ -10,6 +10,7 @@ import type { Scene } from "../Scene.ts";
 import shaderCode from "../shaders/Lit.wgsl?raw";
 import { floatsPerVertex } from "../data/Primitive.ts";
 import { getMeshBounds, ViewFrustum } from "./ViewFrustum.ts";
+import type { mat4 } from "gl-matrix";
 
 const pointLightFloatCount = 8;
 
@@ -18,6 +19,7 @@ export class LitRenderer {
     private readonly device: GPUDevice;
     private readonly cameraBuffer: GPUBuffer;
     private readonly camera: Entity;
+    private readonly environmentSampler: GPUSampler;
     private readonly frustum = new ViewFrustum();
     private readonly meshBounds = new Map<Mesh, ReturnType<typeof getMeshBounds>>();
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
@@ -39,13 +41,16 @@ export class LitRenderer {
         camera: Entity,
         depthTextureFormat: GPUTextureFormat,
         outputTextureFormat: GPUTextureFormat,
-        renderState: RenderState
+        renderState: RenderState,
+        private readonly environmentView: GPUTextureView,
+        private readonly roomBounds: GPUBuffer
     ) {
         if (!camera) {
             throw Error("No camera provided to LitRenderer!");
         }
         this.device = renderState.device;
         this.camera = camera;
+        this.environmentSampler = this.device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
 
         // Bind Group Layouts
 
@@ -57,6 +62,18 @@ export class LitRenderer {
                 buffer: { type: 'uniform' }
             }, {
                 binding: 1,  // Point light array
+                visibility: GPUShaderStage.FRAGMENT,
+                buffer: { type: 'read-only-storage' }
+            }, {
+                binding: 2,
+                visibility: GPUShaderStage.FRAGMENT,
+                texture: { viewDimension: 'cube-array' }
+            }, {
+                binding: 3,
+                visibility: GPUShaderStage.FRAGMENT,
+                sampler: { type: 'filtering' }
+            }, {
+                binding: 4,
                 visibility: GPUShaderStage.FRAGMENT,
                 buffer: { type: 'read-only-storage' }
             }]
@@ -287,7 +304,10 @@ export class LitRenderer {
                 layout: this.frameBindGroupLayout,
                 entries: [
                     { binding: 0, resource: this.cameraBuffer },
-                    { binding: 1, resource: buffer }
+                    { binding: 1, resource: buffer },
+                    { binding: 2, resource: this.environmentView },
+                    { binding: 3, resource: this.environmentSampler },
+                    { binding: 4, resource: this.roomBounds }
                 ]
             });
             this.frameLighting?.buffer.destroy();
@@ -314,9 +334,10 @@ export class LitRenderer {
     // Renders the scene in the given render pass
     // pass: render pass to draw in
     // scene: the scene to render
-    render(pass: GPURenderPassEncoder, scene: Scene) {
-        const projection = this.camera.getComponent(Camera)?.perspectiveProjection;
-        const view = this.camera.getComponent(Transform)?.viewMatrix;
+    render(pass: GPURenderPassEncoder, scene: Scene,
+        projection: mat4 | undefined = this.camera.getComponent(Camera)?.perspectiveProjection,
+        view: mat4 | null | undefined = this.camera.getComponent(Transform)?.viewMatrix
+    ) {
         if (projection && view) this.frustum.update(projection, view);
 
         pass.setBindGroup(0, this.updatePointLights(scene));

@@ -45,6 +45,7 @@ const renderState = new RenderState(gpuDevice, canvas);
 
 // Create and write all buffers
 
+computeTransforms(scene);
 createBuffers(renderState, scene);
 
 
