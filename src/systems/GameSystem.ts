@@ -8,7 +8,7 @@ import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updatePressurePlates } from "./PressurePlateSystem.ts";
 import { updateLever } from "./LeverSystem.ts";
-import { canUseKeypad } from "./HubSystem.ts";
+import { updateKeypadTarget } from "./HubSystem.ts";
 
 const cameraSpeed = 7;
 const maxStepHeight = 0.12;
@@ -199,7 +199,7 @@ export function updateGame(scene: Scene, dt: number) {
 
     const [x, y, z] = transform.location;
     // A single E press can only activate one target.
-    const keypad = canUseKeypad(scene, transform);
+    const keypad = updateKeypadTarget(scene, transform);
     const openKeypad = keypad && interactRequested;
     const leverAction = updateLever(scene, transform, interactRequested && !keypad);
     const cubeAction = updateCubeCarry(scene, transform, {

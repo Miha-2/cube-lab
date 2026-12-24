@@ -7,7 +7,7 @@ import type { Scene } from "../Scene.ts";
 import { getWorldBoxBounds, syncBoxColliders, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
-import { updatePowerRoute } from "./HubSystem.ts";
+import { updatePuzzleSignals } from "./HubSystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 
 // Weight must rest on the button, rather than merely pass above it.
@@ -38,7 +38,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
         }
     }
     // Resolve the changed signals before moving the door panels that follow them.
-    updatePowerRoute(scene);
+    updatePuzzleSignals(scene);
     const getEntitySignal = updateSignalIndicators(scene);
     let panelMoved = false;
     for (const entity of scene.getEntitiesByComponent(SlidingDoor)) {

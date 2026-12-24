@@ -1,19 +1,26 @@
 import type { Scene } from "./Scene.ts";
 import { setGameInputPaused } from "./systems/GameSystem.ts";
-import { submitHubCode } from "./systems/HubSystem.ts";
+import { getKeypadInteractionTarget, submitKeypadCode } from "./systems/HubSystem.ts";
 
 export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     const dialog = document.querySelector<HTMLDialogElement>("#keypad")!;
+    const title = dialog.querySelector<HTMLElement>("#keypad-title")!;
+    const labels = dialog.querySelectorAll<HTMLElement>(".keypad-digits small");
     const slots = dialog.querySelectorAll<HTMLElement>(".keypad-digits span");
     const status = dialog.querySelector<HTMLElement>("[role=status]")!;
     const confirm = dialog.querySelector<HTMLButtonElement>("[data-key=confirm]")!;
+    let length = 4;
+    let locked = false;
     let digits = "";
     let restoreLock = false;
 
     function display(message = "") {
-        slots.forEach((slot, i) => { slot.textContent = digits[i] ?? "–"; });
-        confirm.disabled = digits.length !== slots.length;
-        status.textContent = message || "Vnesi štiri števke in potrdi z Enter.";
+        const width = length / 2;
+        const padded = (digits + "––––").slice(0, length);
+        slots.forEach((slot, i) => { slot.textContent = padded.slice(i * width, (i + 1) * width); });
+        confirm.disabled = locked || digits.length !== length;
+        const instruction = length === 2 ? "Vnesi dve števki" : "Vnesi štiri števke";
+        status.textContent = message || (locked ? "Najprej reši uganko v skladišču." : `${instruction} in potrdi z Enter.`);
         dialog.classList.toggle("invalid", !!message);
     }
 
@@ -26,9 +33,12 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     function input(key: string) {
         if (key === "cancel") {
             close();
-        } else if (key === "confirm") {
-            if (digits.length !== slots.length) return;
-            if (submitHubCode(scene, digits)) {
+            return;
+        }
+        if (locked) return;
+        if (key === "confirm") {
+            if (digits.length !== length) return;
+            if (submitKeypadCode(scene, digits)) {
                 close();
             } else {
                 digits = "";
@@ -37,7 +47,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
         } else if (key === "erase") {
             digits = digits.slice(0, -1);
             display();
-        } else if (/^[0-9]$/.test(key) && digits.length < slots.length) {
+        } else if (/^[0-9]$/.test(key) && digits.length < length) {
             digits += key;
             display();
         }
@@ -64,6 +74,14 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     return {
         get isOpen() { return dialog.open; },
         open() {
+            const target = getKeypadInteractionTarget(scene);
+            if (!target) return;
+            const storage = target.kind === "storage";
+            locked = target.locked;
+            length = storage ? 2 : 4;
+            title.textContent = storage ? "Skladišče" : "Osrednja vrata";
+            labels[0].textContent = storage ? "STORAGE A" : "POWER";
+            labels[1].textContent = storage ? "STORAGE B" : "STORAGE";
             digits = "";
             display();
             setGameInputPaused(true);
