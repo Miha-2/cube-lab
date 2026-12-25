@@ -7,12 +7,13 @@ import type { Scene } from "../Scene.ts";
 import { getBoxHitDistance, getWorldBoxBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { setSignalActive } from "./SignalSystem.ts";
-import { createStorageDisplay } from "./StorageDisplay.ts";
+import { createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
 
 type Keypad = {
     kind: "hub" | "storage";
     terminal: SignalState;
     code: string;
+    showResult: () => void;
     bounds: BoxBounds;
     pedestal: Transform;
 };
@@ -23,7 +24,6 @@ type Hub = {
     target?: Keypad;
     plateB: SignalState;
     clueB: Transform;
-    display: Transform;
     powerPlate: SignalState;
     secondPlate: SignalState;
     lever: SignalState;
@@ -34,7 +34,8 @@ type Hub = {
 const storageOutput = "36";
 const hubs = new WeakMap<Scene, Hub>();
 
-function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: Keypad["kind"]): Keypad {
+function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: Keypad["kind"],
+    showResult: () => void): Keypad {
     const proxy = scene.getEntityByName(`COL_${terminal.id}`)?.getComponent(Transform);
     const pedestal = proxy && scene.getEntitiesByComponent(BoxCollider)
         .find(entity => entity.getComponent(BoxCollider)?.source === proxy)?.getComponent(Transform);
@@ -46,7 +47,7 @@ function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: K
         bounds.min[axis] -= 0.12;
         bounds.max[axis] += 0.12;
     }
-    return { terminal, code, pedestal, bounds, kind };
+    return { terminal, code, pedestal, bounds, kind, showResult };
 }
 
 export function initializeHub(scene: Scene, map: GlTF) {
@@ -81,12 +82,13 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const lever = scene.getEntitiesByComponent(SignalState)
         .find(entity => /^R04_.*Lever$/.test(entity.name ?? ""))?.getComponent(SignalState);
     if (!lever) throw Error("Missing generator room lever.");
+    const code = power + storageOutput;
     hubs.set(scene, {
-        central: createKeypad(scene, terminal, power + storageOutput, "hub"),
-        storage: createKeypad(scene, signal("R06_TwoDigitKeypad"), input, "storage"),
+        central: createKeypad(scene, terminal, code, "hub", createHubDisplay(scene, code)),
+        storage: createKeypad(scene, signal("R06_TwoDigitKeypad"), input, "storage",
+            createStorageDisplay(scene, clue, storageOutput)),
         plateB: signal("R06_StorageBPlate"),
         clueB,
-        display: createStorageDisplay(scene, clue, storageOutput),
         powerPlate,
         secondPlate: signal("R04_PressurePlate"),
         lever,
@@ -140,6 +142,6 @@ export function submitKeypadCode(scene: Scene, digits: string) {
     if (!hub || !keypad || keypad.terminal.active || getKeypadInteractionTarget(scene)?.locked) return false;
     if (digits !== keypad.code) return false;
     setSignalActive(scene, keypad.terminal.id, true);
-    if (keypad === hub.storage) hub.display.scale = [1, 1, 1];
+    keypad.showResult();
     return true;
 }

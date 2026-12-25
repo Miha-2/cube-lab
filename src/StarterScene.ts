@@ -13,6 +13,7 @@ import { computeTransforms } from "./systems/TransformSystem.ts";
 import { syncBoxColliders } from "./systems/BoxCollisionSystem.ts";
 import { updateSignalIndicators } from "./systems/SignalSystem.ts";
 import { initializeCubeCarry } from "./systems/CubeCarrySystem.ts";
+import { connectHubLights } from "./systems/CodeDisplay.ts";
 import { initializeHub } from "./systems/HubSystem.ts";
 
 function addMapColliders(scene: Scene) {
@@ -53,6 +54,7 @@ export async function createStarterScene() {
     const parser = new GLTFParser();
     await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
     connectPowerRoom(parser.data);
+    connectHubLights(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);
     if (!scene) {
         throw Error("The exported map does not contain a playable scene.");

@@ -28,6 +28,24 @@ const camera = scene.getEntityByName('PlayerCamera').getComponent(Transform);
 const pad = scene.getEntityByName('R02_FourDigitKeypad').getComponent(SignalState);
 const status = scene.entities.find(e => e.name?.startsWith('R02_FourDigitKeypad__') && e.name.endsWith('_Status'));
 const led = status.getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial)[0].material;
+const gateLights = [
+    'R02_CenterGate__Door_Outline',
+    'R02_CenterGate__Door_Indicator_TopLeft',
+    'R02_CenterGate__Door_Indicator_TopRight',
+    'R02_CenterGate__LockBadge__Display_EmissiveBorder'
+].map(name => scene.getEntityByName(name).getComponent(SignalIndicator));
+function checkHubDisplay(unlocked) {
+    for (const light of gateLights) assert.equal(light.lastActive, unlocked);
+    for (const name of ['R02_CenterGate__LockBadge__Artwork', 'R02_SecurityDisplay__Instruction',
+        'R02_SecurityDisplay__PowerSlot1', 'R02_SecurityDisplay__StorageSlot1', 'R02_FourDigitKeypad__Keypad4_Digit_1']) {
+        assert.equal(scene.getEntityByName(name).getComponent(Transform).scale[0] === 0, unlocked, name);
+    }
+    for (const name of ['R02_CenterGate__LockBadge__Check', 'R02_SecurityDisplay__Artwork__Check',
+        'R02_SecurityDisplay__Artwork__PowerDigits', 'R02_SecurityDisplay__Artwork__StorageDigits',
+        'R02_FourDigitKeypad__Keypad4_Display__Digits']) {
+        assert.equal(scene.getEntityByName(name).getComponent(Transform).scale[0] > 0, unlocked, name);
+    }
+}
 const away = { min: [10, 0, -13], max: [10.6, 1.8, -12.4] };
 const tick = () => updatePressurePlates(scene, away, 1);
 const open = name => {
@@ -118,6 +136,7 @@ assert(!submitKeypadCode(scene, '7236'), 'Cannot bypass the Storage terminal');
 assert(!submitKeypadCode(scene, '7249'), 'Clue digits are not the Storage output');
 assert(!submitKeypadCode(scene, '0000'));
 assert(!pad.active);
+checkHubDisplay(false);
 assert(led.emission[0] > 0 && led.emission[1] === 0, 'Wrong code keeps the red LED');
 assert(crossGate() > -18);
 camera.location = [17.65, 1.7, -15];
@@ -136,6 +155,7 @@ assert(!getKeypadInteractionTarget(scene).locked);
 assert(!submitKeypadCode(scene, '7249'));
 assert(submitKeypadCode(scene, '7236'));
 assert(pad.active);
+checkHubDisplay(true);
 assert.equal(led.emission[1], 2, 'The keypad turns green');
 tick();
 assert(open('R02_CenterGate'));

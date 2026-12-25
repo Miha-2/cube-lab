@@ -15,7 +15,7 @@
     "test:cube-carry": "npm run build && node tests/cube-carry.mjs",
     "watch": "tsc --watch",
     "serve": "serve -l 3000 .",
-    "dev": "vite",
+    "dev": "vite --port 5555",
     "updates": "ncu",
     "update": "ncu --interactive",
     "test:signals": "npm run build && node tests/signal-states.mjs",

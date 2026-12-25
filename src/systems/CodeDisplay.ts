@@ -1,0 +1,116 @@
+import type { vec3 } from "gl-matrix";
+import { Mesh } from "../components/Mesh.ts";
+import { Transform, TransformType } from "../components/Transform.ts";
+import { BasicMaterial, type Material } from "../data/Material.ts";
+import { floatsPerVertex, Primitive } from "../data/Primitive.ts";
+import { Entity } from "../Entity.ts";
+import type { GlTF } from "../parsers/GLTFData.ts";
+import type { Scene } from "../Scene.ts";
+
+// Seven segments in display-local coordinates, clockwise from the top, then the middle.
+const segments: Record<string, [number, number]> = {
+    a: [0, 0.26], b: [0.11, 0.13], c: [0.11, -0.13], d: [0, -0.26],
+    e: [-0.11, -0.13], f: [-0.11, 0.13], g: [0, 0]
+};
+const glyphs = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+
+export function connectHubLights(map: GlTF) {
+    // Tag only the hub's red gate lights before the parser isolates their shared materials.
+    for (const node of map.nodes ?? []) {
+        if (node.name?.startsWith("R02_CenterGate__") &&
+            (node.extras?.emission_material === "Keypad_Status_Red" || node.name.endsWith("LockBadge__Display_EmissiveBorder"))) {
+            node.extras = { ...node.extras, state_indicator: "red" };
+        }
+    }
+}
+
+function materialOf(entity: Entity) {
+    const material = entity.getComponent(Mesh)?.getPrimitivesByMaterial(BasicMaterial)?.[0].material;
+    if (!material) throw Error(`Missing display material: ${entity.name}`);
+    return material;
+}
+
+function readout(scene: Scene, parent: Entity, material: Material, code: string,
+    location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits") {
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    function quad(points: number[][]) {
+        const start = vertices.length / floatsPerVertex;
+        for (const [x, y] of points) vertices.push(x, y, 0, 0, 0, 1, 0, 0, 1, 0, 0);
+        indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    }
+
+    for (const [i, digit] of Array.from(code).entries()) {
+        if (digit === "✓") {
+            quad([[-0.32, 0], [-0.09, -0.23], [-0.09, -0.07], [-0.24, 0.08]]);
+            quad([[-0.09, -0.23], [0.30, 0.16], [0.22, 0.24], [-0.09, -0.07]]);
+            continue;
+        }
+        for (const segment of glyphs[Number(digit)]) {
+            const [x, y] = segments[segment];
+            const center = x + (i - (code.length - 1) / 2) * 0.4;
+            const w = x === 0 ? 0.11 : 0.025;
+            const h = x === 0 ? 0.025 : 0.13;
+            quad([[center - w, y - h], [center + w, y - h], [center + w, y + h], [center - w, y + h]]);
+        }
+    }
+
+    const mesh = new Mesh();
+    mesh.addPrimitive(new Primitive(new Float32Array(vertices), new Uint16Array(indices), material));
+    const digits = new Entity();
+    digits.name = `${parent.name}__${label}`;
+    digits.parent = parent;
+    const transform = new Transform(TransformType.Free);
+    transform.location = location;
+    transform.scale = [0, 0, 0];
+    digits.addComponent(transform);
+    digits.addComponent(mesh);
+    scene.addEntity(digits);
+    return () => { transform.scale = scale; };
+}
+
+export function createStorageDisplay(scene: Scene, clue: Entity, code: string) {
+    const display = scene.getEntityByName("R06_StorageCodeDisplay");
+    if (!display) throw Error("Missing Storage display.");
+    return readout(scene, display, materialOf(clue), code, [0, 0, 0.067], [1, 1, 1]);
+}
+
+export function createHubDisplay(scene: Scene, code: string) {
+    const part = (name: string) => {
+        const entity = scene.getEntityByName(name);
+        if (!entity) throw Error(`Missing hub display part: ${name}`);
+        return entity;
+    };
+    // Keep the frame against the wall while clearing the sliding gate's front edge.
+    const panel = part("R02_SecurityDisplay").getComponent(Transform)!;
+    panel.scale = [panel.scale[0], panel.scale[1], 3];
+    const screen = part("R02_SecurityDisplay__Artwork");
+    const pad = part("R02_FourDigitKeypad__Keypad4_Display");
+    const badge = part("R02_CenterGate__LockBadge");
+    const badgeFace = part("R02_CenterGate__LockBadge__Display_Screen");
+    const unlockedFace = part("R02_SecurityDisplay__Display_Screen").getComponent(Mesh)!;
+    const status = materialOf(part("R02_FourDigitKeypad__Keypad4_Status"));
+    const placeholders = [
+        part("R02_CenterGate__LockBadge__Artwork"),
+        part("R02_SecurityDisplay__Instruction"),
+        ...[1, 2, 3, 4].map(i => part(`R02_FourDigitKeypad__Keypad4_Digit_${i}`)),
+        ...[1, 2].map(i => part(`R02_SecurityDisplay__PowerSlot${i}`)),
+        ...[1, 2].map(i => part(`R02_SecurityDisplay__StorageSlot${i}`))
+    ];
+    // Match the existing slot centres in each model's local coordinate system.
+    const reveal = [
+        readout(scene, pad, status, code, [0, -0.055, 0.062], [0.25, 0.24, 1]),
+        readout(scene, badge, status, "✓", [0, 0, 0.094], [1.12, 0.91, 1]),
+        readout(scene, screen, status, "✓", [0, -0.316, 0.073], [0.32, 0.32, 1]),
+        readout(scene, screen, materialOf(part("R02_SecurityDisplay__PowerSlot1")), code.slice(0, 2),
+            [0.438, 0.10, 0.073], [0.365, 0.215, 1], "PowerDigits"),
+        readout(scene, screen, materialOf(part("R02_SecurityDisplay__StorageSlot1")), code.slice(2),
+            [0.438, -0.078, 0.073], [0.365, 0.215, 1], "StorageDigits")
+    ];
+    return () => {
+        // Both displays use the same panel geometry. Swap the red backing for the neutral screen.
+        badgeFace.addComponent(unlockedFace);
+        for (const entity of placeholders) entity.getComponent(Transform)!.scale = [0, 0, 0];
+        for (const show of reveal) show();
+    };
+}
