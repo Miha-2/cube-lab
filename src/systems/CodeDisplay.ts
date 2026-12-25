@@ -69,18 +69,31 @@ function readout(scene: Scene, parent: Entity, material: Material, code: string,
     return () => { transform.scale = scale; };
 }
 
-export function createStorageDisplay(scene: Scene, clue: Entity, code: string) {
-    const display = scene.getEntityByName("R06_StorageCodeDisplay");
-    if (!display) throw Error("Missing Storage display.");
-    return readout(scene, display, materialOf(clue), code, [0, 0, 0.067], [1, 1, 1]);
+function displayPart(scene: Scene, name: string) {
+    const entity = scene.getEntityByName(name);
+    if (!entity) throw Error(`Missing display part: ${name}`);
+    return entity;
+}
+
+export function createStorageDisplay(scene: Scene, clue: Entity, input: string, output: string) {
+    const screen = displayPart(scene, "R06_StorageCodeDisplay");
+    const pad = displayPart(scene, "R06_TwoDigitKeypad__Keypad_Display");
+    const status = materialOf(displayPart(scene, "R06_TwoDigitKeypad__Keypad_Status"));
+    const slots = ["Left", "Right"].map(side =>
+        displayPart(scene, `R06_TwoDigitKeypad__Keypad_Digit_${side}`).getComponent(Transform)!);
+
+    // The terminal confirms A/B. The wall shows the separate reward for the hub.
+    const showInput = readout(scene, pad, status, input, [0, -0.06, 0.062], [0.375, 0.24, 1]);
+    const showOutput = readout(scene, screen, materialOf(clue), output, [0, 0, 0.067], [1, 1, 1]);
+    return () => {
+        for (const slot of slots) slot.scale = [0, 0, 0];
+        showInput();
+        showOutput();
+    };
 }
 
 export function createHubDisplay(scene: Scene, code: string) {
-    const part = (name: string) => {
-        const entity = scene.getEntityByName(name);
-        if (!entity) throw Error(`Missing hub display part: ${name}`);
-        return entity;
-    };
+    const part = (name: string) => displayPart(scene, name);
     // Keep the frame against the wall while clearing the sliding gate's front edge.
     const panel = part("R02_SecurityDisplay").getComponent(Transform)!;
     panel.scale = [panel.scale[0], panel.scale[1], 3];

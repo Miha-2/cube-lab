@@ -86,7 +86,7 @@ export function initializeHub(scene: Scene, map: GlTF) {
     hubs.set(scene, {
         central: createKeypad(scene, terminal, code, "hub", createHubDisplay(scene, code)),
         storage: createKeypad(scene, signal("R06_TwoDigitKeypad"), input, "storage",
-            createStorageDisplay(scene, clue, storageOutput)),
+            createStorageDisplay(scene, clue, input, storageOutput)),
         plateB: signal("R06_StorageBPlate"),
         clueB,
         powerPlate,

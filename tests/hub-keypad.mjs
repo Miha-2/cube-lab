@@ -143,9 +143,22 @@ camera.location = [17.65, 1.7, -15];
 camera.target = [19.55, 0.92, -15];
 assert.equal(updateGame(scene, 0), 'keypad');
 assert.equal(getKeypadInteractionTarget(scene).kind, 'storage');
+const storageDigits = scene.getEntityByName('R06_TwoDigitKeypad__Keypad_Display__Digits');
+const storageLED = scene.getEntityByName('R06_TwoDigitKeypad__Keypad_Status')
+    .getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial)[0].material;
+function checkStorageKeypad(solved) {
+    for (const side of ['Left', 'Right']) {
+        const slot = scene.getEntityByName(`R06_TwoDigitKeypad__Keypad_Digit_${side}`);
+        assert.equal(slot.getComponent(Transform).scale[0] === 0, solved);
+    }
+    assert.equal(storageDigits.getComponent(Transform).scale[0] > 0, solved);
+    assert.equal(storageLED.emission[1] > 0, solved);
+}
 assert(!submitKeypadCode(scene, '94'));
+checkStorageKeypad(false);
 assert.equal(display.scale[0], 0);
 assert(submitKeypadCode(scene, '49'));
+checkStorageKeypad(true);
 assert.equal(display.scale[0], 1);
 assert.equal(updateGame(scene, 0), undefined);
 camera.location = [12.37, 1.7, -15.5];
@@ -156,6 +169,7 @@ assert(!submitKeypadCode(scene, '7249'));
 assert(submitKeypadCode(scene, '7236'));
 assert(pad.active);
 checkHubDisplay(true);
+checkStorageKeypad(true);
 assert.equal(led.emission[1], 2, 'The keypad turns green');
 tick();
 assert(open('R02_CenterGate'));
