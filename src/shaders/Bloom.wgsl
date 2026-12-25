@@ -3,6 +3,7 @@
 @group(0) @binding(2) var scene: texture_2d<f32>;
 
 const bloomStrength = 0.28;
+const vignetteStrength = 0.07;
 
 struct ScreenVertex {
     @builtin(position) position: vec4f,
@@ -47,5 +48,8 @@ fn composite(input: ScreenVertex) -> @location(0) vec4f {
     let color = pixel.rgb + glow * bloomStrength;
     // Tone map the combined light once, preserving RGB ratios.
     let peak = max(color.r, max(color.g, color.b));
-    return vec4f(color / (1.0 + peak), pixel.a);
+    // Fade toward the corners after tone mapping, keeping the centre clear.
+    let offset = input.uv - vec2f(0.5);
+    let vignette = 1.0 - vignetteStrength * smoothstep(0.08, 0.5, dot(offset, offset));
+    return vec4f(color / (1.0 + peak) * vignette, pixel.a);
 }
