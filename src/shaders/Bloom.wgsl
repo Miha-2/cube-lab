@@ -43,7 +43,51 @@ fn blurVertical(input: ScreenVertex) -> @location(0) vec4f {
 
 @fragment
 fn composite(input: ScreenVertex) -> @location(0) vec4f {
+    return finishFrame(input, textureLoad(scene, vec2i(input.position.xy), 0));
+}
+
+@fragment
+fn compositeFXAA(input: ScreenVertex) -> @location(0) vec4f {
     let pixel = textureLoad(scene, vec2i(input.position.xy), 0);
+    return finishFrame(input, vec4f(fxaa(input.uv, pixel.rgb), pixel.a));
+}
+
+// Estimate perceived brightness after tone mapping so HDR lights do not dominate edge detection.
+fn luma(rgb: vec3f) -> f32 {
+    let peak = max(rgb.r, max(rgb.g, rgb.b));
+    return sqrt(dot(rgb, vec3f(0.299, 0.587, 0.114)) / (1.0 + peak));
+}
+
+fn sampleScene(uv: vec2f) -> vec3f {
+    return textureSampleLevel(scene, linearSampler, uv, 0.0).rgb;
+}
+
+fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
+    let texel = 1.0 / vec2f(textureDimensions(scene));
+    let nw = luma(sampleScene(uv + texel * vec2f(-1, -1)));
+    let ne = luma(sampleScene(uv + texel * vec2f( 1, -1)));
+    let sw = luma(sampleScene(uv + texel * vec2f(-1,  1)));
+    let se = luma(sampleScene(uv + texel * vec2f( 1,  1)));
+    let mid = luma(center);
+    let low = min(mid, min(min(nw, ne), min(sw, se)));
+    let high = max(mid, max(max(nw, ne), max(sw, se)));
+    if (high - low < max(0.03125, high * 0.125)) {
+        return center;
+    }
+
+    // Sample along the edge, limiting the search to eight pixels on either side.
+    let direction = vec2f((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    let reduction = max((nw + ne + sw + se) / 32.0, 1.0 / 128.0);
+    let span = direction / (min(abs(direction.x), abs(direction.y)) + reduction);
+    let step = clamp(span, vec2f(-8), vec2f(8)) * texel;
+    let inner = 0.5 * (sampleScene(uv - step / 6.0) + sampleScene(uv + step / 6.0));
+    let wide = 0.5 * inner + 0.25 * (sampleScene(uv - step * 0.5) + sampleScene(uv + step * 0.5));
+    // Reject samples that cross into a different brightness range, e.g. around thin digits.
+    let brightness = luma(wide);
+    return select(wide, inner, brightness < low || brightness > high);
+}
+
+fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
     let glow = textureSampleLevel(source, linearSampler, input.uv, 0.0).rgb;
     let color = pixel.rgb + glow * bloomStrength;
     // Tone map the combined light once, preserving RGB ratios.

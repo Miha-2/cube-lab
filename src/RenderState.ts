@@ -25,6 +25,7 @@ export class RenderState {
     sceneDepthTexture: RenderTexture;
     readonly bloom: BloomRenderer;
     postProcessing = true;
+    fxaa = true;
     imageTextures: Map<ImageBitmap, RenderTexture> = new Map();
     // NOTE: Only a single default sampler is used!
     // You will need to modify this if you want to use a different sampler for some textures.

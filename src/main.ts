@@ -95,13 +95,21 @@ const interactionAction = document.getElementById("interaction-action");
 const endingScreen = document.getElementById("ending-screen");
 const postProcessingHint = document.getElementById("post-processing")!;
 function updatePostProcessingHint() {
-    postProcessingHint.textContent = `[P] Post-processing: ${renderState.postProcessing ? "ON" : "OFF"}`;
+    postProcessingHint.textContent = renderState.postProcessing
+        ? `[P] Post-processing: ON   [F] FXAA: ${renderState.fxaa ? "ON" : "OFF"}`
+        : "[P] Post-processing: OFF";
 }
 updatePostProcessingHint();
 window.addEventListener("keydown", event => {
-    if (event.code !== "KeyP" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (keypad.isOpen || (endingScreen && !endingScreen.hidden)) return;
-    renderState.postProcessing = !renderState.postProcessing;
+    if (event.code === "KeyP") {
+        renderState.postProcessing = !renderState.postProcessing;
+    } else if (event.code === "KeyF" && renderState.postProcessing) {
+        renderState.fxaa = !renderState.fxaa;
+    } else {
+        return;
+    }
     updatePostProcessingHint();
 });
 

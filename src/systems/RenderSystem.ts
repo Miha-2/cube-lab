@@ -40,6 +40,6 @@ export function render(state: RenderState, scene: Scene) {
     state.litRenderer?.render(renderPass, scene, postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    if (postProcessing) state.bloom.render(commandEncoder, canvas);
+    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.fxaa);
     state.device.queue.submit([commandEncoder.finish()]);
 }

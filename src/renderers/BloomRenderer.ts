@@ -6,6 +6,7 @@ export class BloomRenderer {
     private readonly horizontal: GPURenderPipeline;
     private readonly vertical: GPURenderPipeline;
     private readonly composite: GPURenderPipeline;
+    private readonly compositeFXAA: GPURenderPipeline;
     private readonly sampler: GPUSampler;
     private targets: ReturnType<BloomRenderer["createTargets"]>;
 
@@ -20,6 +21,7 @@ export class BloomRenderer {
         this.horizontal = pipeline('blurHorizontal', this.format);
         this.vertical = pipeline('blurVertical', this.format);
         this.composite = pipeline('composite', canvasFormat);
+        this.compositeFXAA = pipeline('compositeFXAA', canvasFormat);
         this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
         this.targets = this.createTargets(width, height);
     }
@@ -53,7 +55,8 @@ export class BloomRenderer {
             textures: [scene, emission, horizontal, vertical],
             horizontalGroup: bind(this.horizontal, emissionView),
             verticalGroup: bind(this.vertical, horizontalView),
-            compositeGroup: bind(this.composite, verticalView, sceneView)
+            compositeGroup: bind(this.composite, verticalView, sceneView),
+            fxaaGroup: bind(this.compositeFXAA, verticalView, sceneView)
         };
     }
 
@@ -66,7 +69,7 @@ export class BloomRenderer {
         this.targets = this.createTargets(width, height);
     }
 
-    render(encoder: GPUCommandEncoder, canvas: GPUTextureView) {
+    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean) {
         const draw = (pipeline: GPURenderPipeline, group: GPUBindGroup, view: GPUTextureView) => {
             const pass = encoder.beginRenderPass({
                 label: pipeline.label,
@@ -80,6 +83,7 @@ export class BloomRenderer {
         const targets = this.targets;
         draw(this.horizontal, targets.horizontalGroup, targets.horizontalView);
         draw(this.vertical, targets.verticalGroup, targets.verticalView);
-        draw(this.composite, targets.compositeGroup, canvas);
+        if (fxaa) draw(this.compositeFXAA, targets.fxaaGroup, canvas);
+        else draw(this.composite, targets.compositeGroup, canvas);
     }
 }
