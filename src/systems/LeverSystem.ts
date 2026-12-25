@@ -47,5 +47,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
         // glTF converts this asset's Blender Y hinge to local Z (-35° to +35°).
         handle.rotation = quat.rotateZ(quat.create(), lever.offRotation, signal.active ? 70 * Math.PI / 180 : 0);
     }
-    return selected ? (selected.active ? "leverOff" : "leverOn") : undefined;
+    if (!selected) return;
+    if (selected.id === "R06_FreestandingLever") return selected.active ? "leverRight" : "leverLeft";
+    return selected.active ? "leverOff" : "leverOn";
 }

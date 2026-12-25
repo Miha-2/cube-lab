@@ -19,7 +19,7 @@ const { Carryable } = await import('../dist/components/Carryable.js');
 const { updateGame } = await import('../dist/systems/GameSystem.js');
 const { updatePressurePlates } = await import('../dist/systems/PressurePlateSystem.js');
 const { PressurePlate } = await import('../dist/components/PressurePlate.js');
-const { getWorldBoxBounds, getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
+const { getWorldBoxBounds, getBoxHitDistance, getPlayerBoxContacts, resolvePlayerBoxMovement } = await import('../dist/systems/BoxCollisionSystem.js');
 const { submitKeypadCode, getKeypadInteractionTarget } = await import('../dist/systems/HubSystem.js');
 const { setSignalActive } = await import('../dist/systems/SignalSystem.js');
 
@@ -76,8 +76,8 @@ assert.equal(cross([7, 1.7, -15], [5, 1.7, -15])[0], 5);
 assert.equal(cross([13, 1.7, -15], [15, 1.7, -15])[0], 15);
 assert(crossGate() > -18);
 
-function weightPlate(room) {
-    const plate = scene.getEntitiesByComponent(PressurePlate).find(e => e.parent.name === room + '_PressurePlate');
+function weightPlate(room, name = room + '_PressurePlate') {
+    const plate = scene.getEntitiesByComponent(PressurePlate).find(e => e.parent.name === name);
     const surface = getWorldBoxBounds(plate.getComponent(PressurePlate).collider);
     const cube = scene.getEntitiesByComponent(Carryable).find(e => e.name.startsWith(room + '_'));
     const bounds = getWorldBoxBounds(cube.getComponent(Carryable).collider);
@@ -119,10 +119,30 @@ const display = scene.getEntityByName('R06_StorageCodeDisplay__Digits').getCompo
 const plateB = scene.getEntitiesByComponent(PressurePlate).find(e => e.parent.name === 'R06_StorageBPlate');
 const surfaceB = getWorldBoxBounds(plateB.getComponent(PressurePlate).collider);
 assert.equal(clueB.scale[0], 0);
-updatePressurePlates(scene, { min: [24, surfaceB.max[1], -11], max: [24.3, 1.8, -10.8] }, 1);
+const divider = ['10', '12'].map(id =>
+    getWorldBoxBounds(scene.getEntityByName(`COL_R06_WingFront_${id} physics`).getComponent(Transform)));
+assert(surfaceB.max[0] < divider[0].min[0], 'Storage B plate is outside the room');
+const xB = (surfaceB.min[0] + surfaceB.max[0]) / 2;
+const zB = (surfaceB.min[2] + surfaceB.max[2]) / 2;
+updatePressurePlates(scene, { min: [xB - .3, surfaceB.max[1], zB - .3], max: [xB + .3, 1.96, zB + .3] }, 1);
 assert.equal(clueB.scale[0], 1);
+assert(lit('R06_Cable_Plate_Lead__Cable_Straight_Emissive'));
+const digit = clueB.worldMatrix.slice(12, 15);
+// Include the player's half-width: one foot on the edge still counts as a press.
+for (const x of [surfaceB.min[0] - .3, surfaceB.max[0] + .3]) {
+    for (const z of [surfaceB.min[2] - .3, surfaceB.max[2] + .3]) {
+        const eye = [x, surfaceB.max[1] + 1.7, z];
+        const ray = eye.map((v, i) => digit[i] - v);
+        const length = Math.hypot(...ray);
+        const direction = ray.map(v => v / length);
+        assert(divider.some(wall => getBoxHitDistance(eye, direction, wall, length) !== undefined),
+            'Divider blocks the Storage B digit from the entire plate');
+    }
+}
 tick();
-assert.equal(clueB.scale[0], 0);
+assert.equal(clueB.scale[0], 0, 'Stepping off hides the clue');
+weightPlate('R06', 'R06_StorageBPlate');
+assert.equal(clueB.scale[0], 1, 'The Storage A cube keeps the clue visible inside B');
 assert.equal(display.scale[0], 0);
 
 camera.location = [12.37, 1.7, -13];

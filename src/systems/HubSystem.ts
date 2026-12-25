@@ -88,6 +88,18 @@ export function initializeHub(scene: Scene, map: GlTF) {
     };
     const sideDoors = [signal("R02_PowerDoor"), signal("R02_StorageDoor")].filter(door => !door.source);
     for (const door of sideDoors) door.active = false;
+    // From the entrance, the exported -35° pose points right (B). Switching on selects left (A).
+    const selector = signal("R06_FreestandingLever");
+    selector.active = false;
+    for (const side of ["A", "B"]) {
+        const door = signal(`R06_Storage${side}Door`);
+        door.source = selector.id;
+        door.invertSource = side === "B";
+        for (const segment of ["Lead", "Coupler", "Door"]) {
+            signal(`R06_Cable_Lever${side}_${segment}`).source = door.id;
+        }
+    }
+
     const powerPlate = signal("R03_PressurePlate");
     const firstDoor = signal("R03_D1");
     if (!firstDoor.source) firstDoor.source = powerPlate.id;

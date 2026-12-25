@@ -83,4 +83,34 @@ events.get('keydown')({ code: 'KeyE', repeat: false });
 updateGame(scene, 0);
 assert.equal(getHeldCubeCollider(scene), undefined, 'E drops held cube');
 assert.equal(signal.active, false, 'Dropping cube does not also toggle lever');
-console.log('PASS: real-map E toggle, repeat protection, handle rotation, green circuit, persistent activation, exit panels, range, wall occlusion and independent plate.');
+// Facing the selector from the Storage entrance, +Z is right (B) and -Z is left (A).
+const selector = scene.getEntityByName('R06_FreestandingLever');
+const arm = scene.getEntitiesByComponent(Lever).find(e => e.parent === selector).getComponent(Transform);
+const [sx, , sz] = selector.getComponent(Transform).location;
+camera.location = [sx - 1.6, 1.7, sz];
+camera.target = [sx, .9, sz];
+function checkStorage(side) {
+    assert.equal(arm.rotation[2] < 0, side === 'B', 'Handle points toward the open door');
+    for (const route of ['A', 'B']) {
+        const leaves = scene.getEntitiesByComponent(SlidingDoor).filter(e => e.parent.name === `R06_Storage${route}Door`);
+        assert.equal(leaves.length, 2);
+        for (const leaf of leaves) {
+            const panel = leaf.getComponent(SlidingDoor);
+            const expected = route === side ? panel.openX : panel.closedX;
+            assert(Math.abs(leaf.getComponent(Transform).location[0] - expected) < .00001);
+        }
+        const wire = scene.entities.find(e => e.name?.startsWith(`R06_Cable_Lever${route}_Lead__`) && e.name.endsWith('_Emissive'));
+        const light = wire.getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial)[0].material;
+        assert.equal(light.emission[1] > 0, route === side);
+    }
+}
+checkStorage('B');
+assert.equal(updateGame(scene, 0), 'leverLeft');
+for (const side of ['A', 'B']) {
+    events.get('keydown')({ code: 'KeyE', repeat: false });
+    assert.equal(updateGame(scene, 0), side === 'A' ? 'leverRight' : 'leverLeft');
+    events.get('keyup')({ code: 'KeyE' });
+    updatePressurePlates(scene, away, .6);
+    checkStorage(side);
+}
+console.log('PASS: real-map E toggle, repeat protection, handle rotation, green circuit, persistent activation, exit panels, range, wall occlusion and independent plate and Storage left/right routing.');

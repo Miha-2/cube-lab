@@ -39,6 +39,11 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
     }
     // Resolve the changed signals before moving the door panels that follow them.
     updatePuzzleSignals(scene, player);
+    updateSlidingDoors(scene, dt);
+}
+
+// At scene load, place panels directly at their starting targets.
+export function updateSlidingDoors(scene: Scene, dt?: number) {
     const getEntitySignal = updateSignalIndicators(scene);
     let panelMoved = false;
     for (const entity of scene.getEntitiesByComponent(SlidingDoor)) {
@@ -47,7 +52,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
         const active = getEntitySignal(entity);
         const target = active ? panel.openX : panel.closedX;
         const duration = active ? 0.6 : 0.12;
-        const step = Math.abs(panel.openX - panel.closedX) * Math.max(0, dt) / duration;
+        const step = dt === undefined ? Infinity : Math.abs(panel.openX - panel.closedX) * Math.max(0, dt) / duration;
         const [x, y, z] = transform.location;
         const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
         if (nextX !== x) {

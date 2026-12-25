@@ -30,7 +30,7 @@ function resolveActive(signal: SignalState, signals: Map<string, SignalState>, p
     path.add(signal.id);
     const active = resolveActive(source, signals, path);
     path.delete(signal.id);
-    return active;
+    return signal.invertSource ? !active : active;
 }
 
 function getOwner(entity: Entity) {

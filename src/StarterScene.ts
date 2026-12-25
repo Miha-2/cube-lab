@@ -6,13 +6,13 @@ import { Camera } from "./components/Camera.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Entity } from "./Entity.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
-import { connectPowerRoom } from "./PowerRoom.ts";
+import { connectRoomWiring } from "./RoomWiring.ts";
 import { addDoorLinings } from "./DoorLinings.ts";
 import type { Scene } from "./Scene.ts";
 import { playerEyeHeight } from "./systems/GameSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
 import { syncBoxColliders } from "./systems/BoxCollisionSystem.ts";
-import { updateSignalIndicators } from "./systems/SignalSystem.ts";
+import { updateSlidingDoors } from "./systems/PressurePlateSystem.ts";
 import { initializeCubeCarry } from "./systems/CubeCarrySystem.ts";
 import { connectHubLights } from "./systems/CodeDisplay.ts";
 import { initializeHub } from "./systems/HubSystem.ts";
@@ -54,7 +54,7 @@ export async function createStarterScene() {
     }
     const parser = new GLTFParser();
     await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
-    connectPowerRoom(parser.data);
+    connectRoomWiring(parser.data);
     connectHubLights(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);
     if (!scene) {
@@ -65,7 +65,7 @@ export async function createStarterScene() {
     addMapColliders(scene);
     initializeCubeCarry(scene, parser.data);
     initializeHub(scene, parser.data);
-    updateSignalIndicators(scene);
+    updateSlidingDoors(scene);
 
     const spawn = scene.getEntityByName("R01_PlayerSpawn")?.getComponent(Transform);
     if (!spawn) throw Error("The map is missing its R01_PlayerSpawn marker.");

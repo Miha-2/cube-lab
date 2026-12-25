@@ -114,13 +114,13 @@ const viewProjection = mat4.create();
 const clipPoint = vec4.create();
 const actionLabels = {
     pickup: "Poberi", drop: "Odloži", leverOn: "Vklopi ročico", leverOff: "Izklopi ročico",
+    leverLeft: "Preklopi levo", leverRight: "Preklopi desno",
     keypad: "Vnesi kodo"
 };
 
 function updateInteractionHint(action: ReturnType<typeof updateGame>) {
     if (!interactionHint || !interactionAction) return;
-    const collider = action === "leverOn" || action === "leverOff"
-        ? getLeverInteractionTarget(scene) : getCubeInteractionTarget(scene);
+    const collider = getLeverInteractionTarget(scene) ?? getCubeInteractionTarget(scene);
     const bounds = action === "keypad" ? getKeypadInteractionTarget(scene)?.bounds : collider && getWorldBoxBounds(collider);
     const view = renderCameraTransform?.viewMatrix;
     if (!action || action === "openKeypad" || !bounds || !renderCamera || !view) {
