@@ -59,8 +59,19 @@ const cross = (start, end) => {
     return next;
 };
 const crossGate = () => cross([10, 1.7, -17], [10, 1.7, -19])[2];
-tick();
-assert(open('R02_PowerDoor') && open('R02_StorageDoor'));
+const sideDoors = ['R02_PowerDoor', 'R02_StorageDoor'];
+const moveTo = (x, z, y = 0) => updatePressurePlates(scene, {
+    min: [x - 0.3, y, z - 0.3], max: [x + 0.3, y + 1.8, z + 0.3]
+}, 1);
+moveTo(1.6, -1.3);
+moveTo(10, -9.9);
+assert(sideDoors.every(name => !open(name)), 'Side doors stay closed in the entrance corridor');
+assert(cross([7, 1.7, -15], [5, 1.7, -15])[0] > 6);
+assert(cross([13, 1.7, -15], [15, 1.7, -15])[0] < 14);
+moveTo(10, -10.1, 0.4);
+assert(sideDoors.every(open), 'Jumping across the lobby threshold opens both doors');
+moveTo(10, -9);
+assert(sideDoors.every(open), 'Leaving the lobby keeps both routes open');
 assert.equal(cross([7, 1.7, -15], [5, 1.7, -15])[0], 5);
 assert.equal(cross([13, 1.7, -15], [15, 1.7, -15])[0], 15);
 assert(crossGate() > -18);

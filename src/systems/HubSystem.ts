@@ -19,6 +19,9 @@ type Keypad = {
 };
 
 type Hub = {
+    lobby: BoxBounds;
+    entered: boolean;
+    sideDoors: SignalState[];
     central: Keypad;
     storage: Keypad;
     target?: Keypad;
@@ -34,12 +37,17 @@ type Hub = {
 const storageOutput = "36";
 const hubs = new WeakMap<Scene, Hub>();
 
+function mapCollider(scene: Scene, name: string) {
+    const proxy = scene.getEntityByName(name)?.getComponent(Transform);
+    const collider = proxy && scene.getEntitiesByComponent(BoxCollider)
+        .find(entity => entity.getComponent(BoxCollider)?.source === proxy)?.getComponent(Transform);
+    if (!collider) throw Error(`Missing hub collider: ${name}`);
+    return collider;
+}
+
 function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: Keypad["kind"],
     showResult: () => void): Keypad {
-    const proxy = scene.getEntityByName(`COL_${terminal.id}`)?.getComponent(Transform);
-    const pedestal = proxy && scene.getEntitiesByComponent(BoxCollider)
-        .find(entity => entity.getComponent(BoxCollider)?.source === proxy)?.getComponent(Transform);
-    if (!pedestal) throw Error(`Missing keypad collision proxy: ${terminal.id}`);
+    const pedestal = mapCollider(scene, `COL_${terminal.id}`);
     const bounds = getWorldBoxBounds(pedestal);
     // The player collider ends at the pedestal. Include the tilted screen in the E target.
     bounds.max[1] += 0.45;
@@ -72,10 +80,14 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const clueB = clue?.getComponent(Transform);
     if (!clue || !clueB) throw Error("Missing Storage B digit.");
 
-    for (const id of ["R02_PowerDoor", "R02_StorageDoor"]) {
-        const door = signal(id);
-        if (!door.source) door.active = true;
-    }
+    // The main ceiling spans the lobby and excludes its entrance corridor.
+    const ceiling = getWorldBoxBounds(mapCollider(scene, "COL_R02_Ceiling"));
+    const lobby: BoxBounds = {
+        min: [ceiling.min[0], 0, ceiling.min[2]],
+        max: [ceiling.max[0], ceiling.min[1], ceiling.max[2]]
+    };
+    const sideDoors = [signal("R02_PowerDoor"), signal("R02_StorageDoor")].filter(door => !door.source);
+    for (const door of sideDoors) door.active = false;
     const powerPlate = signal("R03_PressurePlate");
     const firstDoor = signal("R03_D1");
     if (!firstDoor.source) firstDoor.source = powerPlate.id;
@@ -84,6 +96,9 @@ export function initializeHub(scene: Scene, map: GlTF) {
     if (!lever) throw Error("Missing generator room lever.");
     const code = power + storageOutput;
     hubs.set(scene, {
+        lobby,
+        entered: false,
+        sideDoors,
         central: createKeypad(scene, terminal, code, "hub", createHubDisplay(scene, code)),
         storage: createKeypad(scene, signal("R06_TwoDigitKeypad"), input, "storage",
             createStorageDisplay(scene, clue, input, storageOutput)),
@@ -96,9 +111,19 @@ export function initializeHub(scene: Scene, map: GlTF) {
     });
 }
 
-export function updatePuzzleSignals(scene: Scene) {
+export function updatePuzzleSignals(scene: Scene, player: BoxBounds) {
     const hub = hubs.get(scene);
     if (!hub) return;
+    if (!hub.entered) {
+        const center = vec3.lerp(vec3.create(), player.min, player.max, 0.5);
+        const { min, max } = hub.lobby;
+        if (center[0] >= min[0] && center[0] <= max[0] &&
+            center[1] >= min[1] && center[1] <= max[1] &&
+            center[2] >= min[2] && center[2] <= max[2]) {
+            hub.entered = true;
+            for (const door of hub.sideDoors) door.active = true;
+        }
+    }
     if (Boolean(hub.clueB.scale[0]) !== hub.plateB.active) {
         hub.clueB.scale = hub.plateB.active ? [1, 1, 1] : [0, 0, 0];
     }
