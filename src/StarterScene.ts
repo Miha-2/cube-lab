@@ -56,11 +56,11 @@ export async function createStarterScene() {
     await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
     connectPowerRoom(parser.data);
     connectHubLights(parser.data);
-    addDoorLinings(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);
     if (!scene) {
         throw Error("The exported map does not contain a playable scene.");
     }
+    addDoorLinings(scene);
     computeTransforms(scene);
     addMapColliders(scene);
     initializeCubeCarry(scene, parser.data);

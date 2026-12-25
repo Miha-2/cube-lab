@@ -1,37 +1,41 @@
-import type { GlTF } from "./parsers/GLTFData.ts";
+import { Mesh } from "./components/Mesh.ts";
+import { BasicMaterial } from "./data/Material.ts";
+import { floatsPerVertex, Primitive } from "./data/Primitive.ts";
+import type { Scene } from "./Scene.ts";
 
-// The frame has two separate trims. Close the exposed slide pocket between them.
-export function addDoorLinings(map: GlTF) {
-    const { nodes, meshes } = map;
-    if (!nodes || !meshes) return;
+// Inner edge of the exported frame, from the right post across the bevels to the left post.
+const opening = [[1, 0], [1, 2.24], [0.84, 2.4], [-0.84, 2.4], [-1, 2.24], [-1, 0]];
 
-    let liningMesh: number | undefined;
-    for (const door of nodes) {
-        if (door.extras?.source_asset !== "SlidingDoor_Root" || !door.children) continue;
-        const parts = door.children.map(index => nodes[index]);
-        const frame = parts.find(part => part.name?.endsWith("__Door_Frame"));
-        if (frame?.mesh === undefined) continue;
+export function addDoorLinings(scene: Scene) {
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    for (let i = 1; i < opening.length; i++) {
+        const [x, y] = opening[i - 1];
+        const [endX, endY] = opening[i];
+        const length = Math.hypot(endX - x, endY - y);
+        const nx = (y - endY) / length;
+        const ny = (endX - x) / length;
+        const start = vertices.length / floatsPerVertex;
 
-        // The posts and header already have box proxies in door-local coordinates.
-        for (const part of parts) {
-            if (part.extras?.collision_type !== "box" || !part.scale || !part.translation) continue;
-            if (liningMesh === undefined) {
-                if (part.mesh === undefined) continue;
-                const material = meshes[frame.mesh].primitives[1]?.material;
-                const box = meshes[part.mesh].primitives[0];
-                liningMesh = meshes.length;
-                meshes.push({ primitives: [{ ...box, material }] });
+        // Join the rear and front trims with a single inward-facing quad per edge.
+        for (const [px, py] of [opening[i - 1], opening[i]]) {
+            for (const z of [0.015, 0.155]) {
+                vertices.push(px, py, z, nx, ny, 0, 0, 0, 0, 0, 1);
             }
-            const [x, y] = part.translation;
-            const [width, height] = part.scale;
-            // The rear trim ends at 15 mm and the front trim starts at 155 mm.
-            door.children.push(nodes.length);
-            nodes.push({
-                name: `${part.name}__Lining`,
-                mesh: liningMesh,
-                translation: [x, y, 0.085],
-                scale: [width, height, 0.07]
-            });
         }
+        indices.push(start, start + 1, start + 3, start, start + 3, start + 2);
+    }
+
+    const positions = new Float32Array(vertices);
+    const triangles = new Uint16Array(indices);
+    const lined = new Set<Mesh>();
+    for (const entity of scene.getEntitiesByComponent(Mesh)) {
+        if (!entity.name?.endsWith("__Door_Frame")) continue;
+        const frame = entity.getComponent(Mesh)!;
+        if (lined.has(frame)) continue;
+        const trim = frame.getPrimitivesByMaterial(BasicMaterial)?.[1];
+        if (!trim) continue;
+        frame.addPrimitive(new Primitive(positions, triangles, trim.material));
+        lined.add(frame);
     }
 }
