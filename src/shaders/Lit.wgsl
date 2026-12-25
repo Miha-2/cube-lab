@@ -68,6 +68,7 @@ struct VertexOutput {
     @location(0) uv: vec2f,
     @location(1) worldPosition: vec3f,
     @location(2) worldNormal: vec3f,
+    @location(3) clipDistance: f32,
 }
 
 struct Camera {
@@ -79,6 +80,7 @@ struct Camera {
 struct Model {
     matrix: mat4x4f,
     normalMatrix: mat4x4f,
+    clipPlane: vec4f,
 }
 
 struct PointLight {
@@ -113,6 +115,7 @@ fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, uv: vec2f) -> Vert
     var output: VertexOutput;
     output.position = camera.projection * camera.view * worldPosition;
     output.uv = uv;
+    output.clipDistance = dot(model.clipPlane, localPosition);
     output.worldPosition = worldPosition.xyz;
     output.worldNormal = (model.normalMatrix * vec4f(localNormal, 0.0)).xyz;
     return output;
@@ -179,8 +182,12 @@ struct FragmentOutput {
     @location(1) emission: vec4f,
 }
 
+// Only sliding panels need discard. Other pipelines keep early depth testing.
+override clipPanel: bool = false;
+
 fn shade(input: VertexOutput) -> vec4f {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
+    if (clipPanel && input.clipDistance < 0.0) { discard; }
     let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
     let toCamera = camera.worldPosition.xyz - input.worldPosition;
     let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));

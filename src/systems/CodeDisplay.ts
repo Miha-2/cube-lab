@@ -94,9 +94,6 @@ export function createStorageDisplay(scene: Scene, clue: Entity, input: string, 
 
 export function createHubDisplay(scene: Scene, code: string) {
     const part = (name: string) => displayPart(scene, name);
-    // Keep the frame against the wall while clearing the sliding gate's front edge.
-    const panel = part("R02_SecurityDisplay").getComponent(Transform)!;
-    panel.scale = [panel.scale[0], panel.scale[1], 3];
     const screen = part("R02_SecurityDisplay__Artwork");
     const pad = part("R02_FourDigitKeypad__Keypad4_Display");
     const badge = part("R02_CenterGate__LockBadge");

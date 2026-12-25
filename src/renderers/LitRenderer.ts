@@ -3,6 +3,7 @@ import { getLaserImpacts } from "../systems/CubeCarrySystem.ts";
 import { Camera } from "../components/Camera.ts";
 import { Light, LightType } from "../components/Light.ts";
 import { Mesh } from "../components/Mesh.ts";
+import { SlidingDoor } from "../components/SlidingDoor.ts";
 import { Skin } from "../components/Skin.ts";
 import { Transform } from "../components/Transform.ts";
 import { BasicMaterial, Material } from "../data/Material.ts";
@@ -15,7 +16,7 @@ import { getMeshBounds, ViewFrustum } from "./ViewFrustum.ts";
 import type { mat4 } from "gl-matrix";
 
 const pointLightFloatCount = 8;
-type Pipelines = { regular: GPURenderPipeline; skinned: GPURenderPipeline; impact: GPURenderPipeline };
+type Pipelines = { regular: GPURenderPipeline; panel: GPURenderPipeline; skinned: GPURenderPipeline; impact: GPURenderPipeline };
 
 // Renders textured objects with ambient and point lighting.
 export class LitRenderer {
@@ -192,7 +193,7 @@ export class LitRenderer {
         });
         const impactLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.frameBindGroupLayout] });
         const createPipelines = (entryPoint: string, targets: GPUColorTargetState[]) => {
-            const create = (skinned: boolean) => this.device.createRenderPipeline({
+            const create = (skinned: boolean, clipPanel = false) => this.device.createRenderPipeline({
                 label: skinned ? 'LitSkinnedPipeline' : 'LitPipeline',
                 layout: skinned ? skinnedPipelineLayout : pipelineLayout,
                 vertex: {
@@ -200,7 +201,7 @@ export class LitRenderer {
                     entryPoint: skinned ? 'vertexSkinned' : 'vertex',
                     buffers: skinned ? [vertexLayout, skinLayout] : [vertexLayout]
                 },
-                fragment: { module: shaderModule, entryPoint, targets },
+                fragment: { module: shaderModule, entryPoint, targets, constants: { clipPanel: Number(clipPanel) } },
                 depthStencil: {
                     format: depthTextureFormat,
                     depthWriteEnabled: true,
@@ -224,7 +225,7 @@ export class LitRenderer {
                 },
                 depthStencil: { format: depthTextureFormat, depthWriteEnabled: false, depthCompare: 'less-equal' }
             });
-            return { regular: create(false), skinned: create(true), impact };
+            return { regular: create(false), panel: create(false, true), skinned: create(true), impact };
         };
         this.hdr = createPipelines('fragment', [{ format: outputTextureFormat }, { format: outputTextureFormat }]);
         this.direct = createPipelines('fragmentDirect', [{ format: renderState.canvasViewFormat }]);
@@ -362,6 +363,8 @@ export class LitRenderer {
             // Skinning can move vertices outside the bind-pose bounds.
             if (projection && view && world && bounds && !skin && !this.frustum.intersectsMesh(bounds, world)) continue;
 
+            const panel = entity.getComponent(SlidingDoor);
+            if (panel && entity.getComponent(Transform)?.location[0] === panel.openX) continue;
             const modelBindGroup = this.modelBindGroups.get(entity);
 
             const primitives = mesh.getPrimitivesByMaterial(BasicMaterial) ?? [];
@@ -379,7 +382,7 @@ export class LitRenderer {
 
                 const skinBindGroup = this.skinBindGroups.get(entity);
                 if (!skin || !skinBindGroup || !primitive.skinVertexBuffer) {
-                    pass.setPipeline(pipelines.regular);
+                    pass.setPipeline(panel ? pipelines.panel : pipelines.regular);
                 } else {
                     pass.setPipeline(pipelines.skinned);
                     pass.setBindGroup(3, this.skinBindGroups.get(entity));

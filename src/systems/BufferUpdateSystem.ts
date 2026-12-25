@@ -7,6 +7,7 @@ import { Mesh } from "../components/Mesh.ts";
 import type { Entity } from "../Entity.ts";
 import { BasicMaterial } from "../data/Material.ts";
 import { Skin } from "../components/Skin.ts";
+import { SlidingDoor } from "../components/SlidingDoor.ts";
 import { SignalIndicator } from "../components/SignalIndicator.ts";
 
 const normalMatrix = mat4.create();
@@ -59,6 +60,8 @@ export function _writeTransformBuffer(state: RenderState, entity: Entity) {
         }
         state.device.queue.writeBuffer(buffer, 0, modelMatrix);
         state.device.queue.writeBuffer(buffer, 64, normalMatrix);
+        const panel = entity.getComponent(SlidingDoor);
+        if (panel) state.device.queue.writeBuffer(buffer, 128, panel.clipPlane(transform.location[0]));
         if (uploaded) mat4.copy(uploaded, modelMatrix);
         else uploadedTransforms.set(buffer, mat4.clone(modelMatrix));
     } else {

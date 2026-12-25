@@ -43,7 +43,18 @@ updatePressurePlates(scene, onPlate, .3);
 assert.equal(signal.active, true);
 assert.equal(material.baseColor[1], 1);
 assert.equal(material.emission[1], 2);
-assert(panels.every(e => Math.abs(e.getComponent(Transform).location[0] - e.getComponent(SlidingDoor).closedX) > .4));
+for (const entity of panels) {
+    const panel = entity.getComponent(SlidingDoor);
+    const x = entity.getComponent(Transform).location[0];
+    const outer = Math.sign(panel.openX) * 0.5;
+    const visible = (position, edge) => {
+        const [nx, , , distance] = panel.clipPlane(position);
+        return nx * edge + distance >= 0;
+    };
+    assert(visible(panel.closedX, outer), 'Closed panel fills the opening');
+    assert(visible(x, -outer) && !visible(x, outer), 'Only the part inside the rotated frame stays visible');
+    assert(!visible(panel.openX, -outer), 'Open panel is behind the wall');
+}
 updatePressurePlates(scene, onPlate, .3);
 assert.equal(crossDoor(), 9, 'Open panels and their rotated proxies leave doorway clear');
 assert.deepEqual([...frame.worldMatrix], frameBefore, 'Frame stays fixed');
