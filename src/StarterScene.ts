@@ -7,6 +7,7 @@ import { Transform, TransformType } from "./components/Transform.ts";
 import { Entity } from "./Entity.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { connectRoomWiring } from "./RoomWiring.ts";
+import { addLaserBarriers } from "./LaserLayout.ts";
 import { addDoorLinings } from "./DoorLinings.ts";
 import type { Scene } from "./Scene.ts";
 import { playerEyeHeight } from "./systems/GameSystem.ts";
@@ -55,6 +56,7 @@ export async function createStarterScene() {
     const parser = new GLTFParser();
     await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
     connectRoomWiring(parser.data);
+    addLaserBarriers(parser.data);
     connectHubLights(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);
     if (!scene) {
