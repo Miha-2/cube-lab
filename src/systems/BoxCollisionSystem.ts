@@ -1,6 +1,10 @@
 import { mat4, quat, vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Transform } from "../components/Transform.ts";
+import { Mesh } from "../components/Mesh.ts";
+import { BasicMaterial } from "../data/Material.ts";
+import { floatsPerVertex } from "../data/Primitive.ts";
+import type { Entity } from "../Entity.ts";
 import type { Scene } from "../Scene.ts";
 
 // Float32 map rotations lose more than 1e-8 m at wall seams.
@@ -10,6 +14,25 @@ type Interval = [min: number, max: number];
 type BoxPlane = [normalY: number, normalZ: number, limit: number];
 export type BoxBounds = { min: vec3; max: vec3 };
 const syncedColliderMatrices = new WeakMap<Transform, mat4>();
+
+// Static hazards follow the dimensions of their exported meshes.
+export function getMeshBounds(entity: Entity): BoxBounds | undefined {
+    const world = entity.getComponent(Transform)?.worldMatrix;
+    const primitives = entity.getComponent(Mesh)?.getPrimitivesByMaterial(BasicMaterial);
+    if (!world || !primitives?.length) return;
+    const min: vec3 = [Infinity, Infinity, Infinity];
+    const max: vec3 = [-Infinity, -Infinity, -Infinity];
+    const point = vec3.create();
+    for (const { vertices } of primitives) {
+        for (let i = 0; i < vertices.length; i += floatsPerVertex) {
+            vec3.set(point, vertices[i], vertices[i + 1], vertices[i + 2]);
+            vec3.transformMat4(point, point, world);
+            vec3.min(min, min, point);
+            vec3.max(max, max, point);
+        }
+    }
+    return { min, max };
+}
 
 // Keep world-space physics boxes aligned with their Blender proxy hierarchies.
 export function syncBoxColliders(scene: Scene) {

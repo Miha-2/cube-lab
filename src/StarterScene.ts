@@ -17,6 +17,7 @@ import { syncBoxColliders } from "./systems/BoxCollisionSystem.ts";
 import { updateSlidingDoors } from "./systems/PressurePlateSystem.ts";
 import { initializeCubeCarry } from "./systems/CubeCarrySystem.ts";
 import { connectHubLights } from "./systems/CodeDisplay.ts";
+import { initializeBridges } from "./systems/BridgeSystem.ts";
 import { initializeHub } from "./systems/HubSystem.ts";
 
 function addMapColliders(scene: Scene) {
@@ -67,6 +68,7 @@ export async function createStarterScene() {
     addClueProps(scene);
     computeTransforms(scene);
     addMapColliders(scene);
+    initializeBridges(scene);
     initializeCubeCarry(scene, parser.data);
     initializeHub(scene, parser.data);
     updateSlidingDoors(scene);

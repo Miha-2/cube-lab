@@ -5,12 +5,13 @@ import { Transform } from "../components/Transform.ts";
 import type { GlTF } from "../parsers/GLTFData.ts";
 import type { Scene } from "../Scene.ts";
 import { getBoxHitDistance, getWorldBoxBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
-import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
+import { getHeldCubeCollider, getLaserBounds } from "./CubeCarrySystem.ts";
 import { setSignalActive } from "./SignalSystem.ts";
-import { createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
+import { createExitDisplay, createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
 
 type Keypad = {
-    kind: "hub" | "storage";
+    kind: "hub" | "storage" | "exit";
+    symbols?: string[];
     terminal: SignalState;
     code: string;
     showResult: () => void;
@@ -31,6 +32,16 @@ type Hub = {
     secondPlate: SignalState;
     lever: SignalState;
     generatorDoor: SignalState;
+    fence: Transform;
+    fenceBounds: BoxBounds;
+    fencePlate: SignalState;
+    exit: Keypad;
+    exitPlate: SignalState;
+    beam: BoxBounds;
+    sideDoor: SignalState;
+    doorway: BoxBounds;
+    doorTimeLeft: number;
+    sideRoomReached: boolean;
 };
 
 // The exported display is blank. Its reward is separate from the A/B clues.
@@ -49,6 +60,7 @@ function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: K
     showResult: () => void): Keypad {
     const pedestal = mapCollider(scene, `COL_${terminal.id}`);
     const bounds = getWorldBoxBounds(pedestal);
+    if (kind === "exit") return { terminal, code, pedestal, bounds, kind, showResult };
     // The player collider ends at the pedestal. Include the tilted screen in the E target.
     bounds.max[1] += 0.45;
     for (const axis of [0, 2]) {
@@ -56,6 +68,21 @@ function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: K
         bounds.max[axis] += 0.12;
     }
     return { terminal, code, pedestal, bounds, kind, showResult };
+}
+
+// Match the order on the wall to the four symbol/number signs exported with the rooms.
+function exitCombination(map: GlTF, order: string) {
+    const icons: Record<string, string> = { triangle: "△", diamond: "◇", circle: "○", square: "□" };
+    const clues = new Map<string, string>();
+    for (const node of map.nodes ?? []) {
+        const pair = String(node.extras?.symbol_number_pair ?? "").match(/_([a-z]+)_(\d)$/i);
+        if (pair) clues.set(pair[1].toLowerCase(), pair[2]);
+    }
+    const names = order.toLowerCase().split(/\s*,\s*/);
+    if (names.length !== 4 || names.some(name => !icons[name] || !clues.has(name))) {
+        throw Error("Missing exit symbols or matching clues.");
+    }
+    return { code: names.map(name => clues.get(name)).join(""), symbols: names.map(name => icons[name]) };
 }
 
 export function initializeHub(scene: Scene, map: GlTF) {
@@ -106,6 +133,12 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const lever = scene.getEntitiesByComponent(SignalState)
         .find(entity => /^R04_.*Lever$/.test(entity.name ?? ""))?.getComponent(SignalState);
     if (!lever) throw Error("Missing generator room lever.");
+    const fence = scene.getEntityByName("R07_FenceGate")?.getComponent(Transform);
+    const beam = getLaserBounds(scene, "R07_LaserBeam");
+    const sideDoor = scene.getEntityByName("R07_SideRoomDoor")?.getComponent(Transform);
+    if (!fence || !beam || !sideDoor) throw Error("Missing Central Hub gate, laser or side door.");
+    const exit = signal("R09_ExitKeypad");
+    const combination = exitCombination(map, String(extras(exit.id)?.symbol_order));
     const code = power + storageOutput;
     hubs.set(scene, {
         lobby,
@@ -119,13 +152,49 @@ export function initializeHub(scene: Scene, map: GlTF) {
         powerPlate,
         secondPlate: signal("R04_PressurePlate"),
         lever,
-        generatorDoor: signal("R04_ExitDoor")
+        generatorDoor: signal("R04_ExitDoor"),
+        fence,
+        fenceBounds: getWorldBoxBounds(mapCollider(scene, "COL_R07_FenceGate")),
+        fencePlate: signal("R07_PressurePlate"),
+        exit: {
+            ...createKeypad(scene, exit, combination.code, "exit", createExitDisplay(scene, combination.code)),
+            symbols: combination.symbols
+        },
+        exitPlate: signal("R09_ExitPressurePlate"),
+        beam,
+        sideDoor: signal("R07_SideRoomDoor"),
+        doorway: {
+            min: vec3.add(vec3.create(), sideDoor.location, [-0.2, 0, -1]),
+            max: vec3.add(vec3.create(), sideDoor.location, [0.2, 2.4, 1])
+        },
+        doorTimeLeft: 0,
+        sideRoomReached: false
     });
 }
 
-export function updatePuzzleSignals(scene: Scene, player: BoxBounds) {
+function overlaps(a: BoxBounds, b: BoxBounds) {
+    return a.min[0] < b.max[0] && a.max[0] > b.min[0] &&
+        a.min[1] < b.max[1] && a.max[1] > b.min[1] &&
+        a.min[2] < b.max[2] && a.max[2] > b.min[2];
+}
+
+function updateCentralRoom(hub: Hub, player: BoxBounds, bodies: BoxBounds[], dt: number) {
+    // Breaking the beam starts a short run. Reaching the doorway secures the return route.
+    hub.doorTimeLeft = overlaps(player, hub.beam) ? 3 : Math.max(0, hub.doorTimeLeft - dt);
+    if (hub.sideDoor.active && overlaps(player, hub.doorway)) hub.sideRoomReached = true;
+    hub.sideDoor.active = hub.sideRoomReached || hub.doorTimeLeft > 0;
+
+    const [x, y, z] = hub.fence.location;
+    const target = hub.fencePlate.active ? -hub.fenceBounds.max[1] - 0.05 : 0;
+    if (y === target || (y < target && bodies.some(box => overlaps(box, hub.fenceBounds)))) return false;
+    const step = 3 * dt;
+    hub.fence.location = [x, y + Math.max(-step, Math.min(step, target - y)), z];
+    return true;
+}
+
+export function updatePuzzleSignals(scene: Scene, player: BoxBounds, bodies: BoxBounds[], dt: number) {
     const hub = hubs.get(scene);
-    if (!hub) return;
+    if (!hub) return false;
     if (!hub.entered) {
         const center = vec3.lerp(vec3.create(), player.min, player.max, 0.5);
         const { min, max } = hub.lobby;
@@ -143,13 +212,15 @@ export function updatePuzzleSignals(scene: Scene, player: BoxBounds) {
     if (!hub.generatorDoor.source) {
         hub.generatorDoor.active = hub.powerPlate.active && hub.secondPlate.active && hub.lever.active;
     }
+    return updateCentralRoom(hub, player, bodies, dt);
 }
 
 export function getKeypadInteractionTarget(scene: Scene) {
     const hub = hubs.get(scene);
     if (!hub?.target) return;
     const { bounds, kind } = hub.target;
-    return { bounds, kind, locked: kind === "hub" && !hub.storage.terminal.active };
+    const locked = (kind === "hub" && !hub.storage.terminal.active) || (kind === "exit" && !hub.exitPlate.active);
+    return { bounds, kind, locked, symbols: hub.target.symbols };
 }
 
 export function updateKeypadTarget(scene: Scene, camera: Transform) {
@@ -158,7 +229,7 @@ export function updateKeypadTarget(scene: Scene, camera: Transform) {
     hub.target = undefined;
     if (getHeldCubeCollider(scene)) return;
     const forward = vec3.normalize(vec3.create(), vec3.subtract(vec3.create(), camera.target, camera.location));
-    for (const keypad of [hub.central, hub.storage]) {
+    for (const keypad of [hub.central, hub.storage, hub.exit]) {
         if (keypad.terminal.active) continue;
         const hit = getBoxHitDistance(camera.location, forward, keypad.bounds, 3);
         if (hit === undefined) continue;

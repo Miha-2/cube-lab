@@ -15,8 +15,14 @@ const segments: Record<string, [number, number]> = {
 const glyphs = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
 
 export function connectHubLights(map: GlTF) {
-    // Tag only the hub's red gate lights before the parser isolates their shared materials.
+    // Isolate the indicator materials before the renderer uploads them.
     for (const node of map.nodes ?? []) {
+        if (node.name?.startsWith("R09_ExitKeypad__Display_Emissive")) {
+            node.extras = { ...node.extras, signal_id: node.name, signal_source: "R09_ExitPressurePlate", state_indicator: "red" };
+        }
+        if (/^R09_(LeftDoor|ExitDoor)__Door_Indicator_/.test(node.name ?? "")) {
+            node.extras = { ...node.extras, state_indicator: "red" };
+        }
         if (node.name?.startsWith("R02_CenterGate__") &&
             (node.extras?.emission_material === "Keypad_Status_Red" || node.name.endsWith("LockBadge__Display_EmissiveBorder"))) {
             node.extras = { ...node.extras, state_indicator: "red" };
@@ -123,4 +129,11 @@ export function createHubDisplay(scene: Scene, code: string) {
         for (const entity of placeholders) entity.getComponent(Transform)!.scale = [0, 0, 0];
         for (const show of reveal) show();
     };
+}
+
+export function createExitDisplay(scene: Scene, code: string) {
+    const screen = displayPart(scene, "R09_ExitKeypad");
+    const cyan = materialOf(displayPart(scene, "R09_ExitKeypad__Icon_Circle"));
+    // The four slots are 0.28 m apart in the wall display's local coordinates.
+    return readout(scene, screen, cyan, code, [0, -0.19, 0.078], [0.7, 0.26, 1]);
 }

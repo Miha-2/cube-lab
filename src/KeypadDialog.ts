@@ -11,6 +11,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     const confirm = dialog.querySelector<HTMLButtonElement>("[data-key=confirm]")!;
     let length = 4;
     let locked = false;
+    let lockMessage = "";
     let digits = "";
     let restoreLock = false;
 
@@ -20,7 +21,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
         slots.forEach((slot, i) => { slot.textContent = padded.slice(i * width, (i + 1) * width); });
         confirm.disabled = locked || digits.length !== length;
         const instruction = length === 2 ? "Vnesi dve števki" : "Vnesi štiri števke";
-        status.textContent = message || (locked ? "Najprej reši uganko v skladišču." : `${instruction} in potrdi z Enter.`);
+        status.textContent = message || (locked ? lockMessage : `${instruction} in potrdi z Enter.`);
         dialog.classList.toggle("invalid", !!message);
     }
 
@@ -77,11 +78,16 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             const target = getKeypadInteractionTarget(scene);
             if (!target) return;
             const storage = target.kind === "storage";
+            const exit = target.kind === "exit";
             locked = target.locked;
+            lockMessage = exit ? "Zaslon je brez napajanja." : "Najprej reši uganko v skladišču.";
             length = storage ? 2 : 4;
-            title.textContent = storage ? "Skladišče" : "Osrednja vrata";
-            labels[0].textContent = storage ? "STORAGE A" : "POWER";
-            labels[1].textContent = storage ? "STORAGE B" : "STORAGE";
+            title.textContent = exit ? "Izhod" : storage ? "Skladišče" : "Osrednja vrata";
+            dialog.classList.toggle("symbols", exit);
+            const names = storage ? ["STORAGE A", "STORAGE B"] : ["POWER", "STORAGE"];
+            labels.forEach((label, i) => {
+                label.textContent = target.symbols?.slice(i * 2, i * 2 + 2).join("") ?? names[i];
+            });
             digits = "";
             display();
             setGameInputPaused(true);

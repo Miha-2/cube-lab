@@ -125,6 +125,7 @@ export class KeyframeAnimation implements Component {
 
     passedTime: number;
     duration: number;
+    private startTime: number;
 
     constructor(
         name: string,
@@ -137,15 +138,16 @@ export class KeyframeAnimation implements Component {
         this.isLooping = isLooping;
         this.isPaused = isPaused;
         this.passedTime = 0.0;
-        // We compute full animation duration from keyframe data,
-        // taking the duration of the longest channel.
-        this.duration = 0.0;
-        for (const channel of channels) {
-            const keyframes = channel.keyframes;
-            if (keyframes.length !== 0) {
-                this.duration = Math.max(keyframes[keyframes.length - 1].time, this.duration);
-            }
+        // Blender can export frame 1 at 1/FPS. Loop from the first sample without a pause.
+        this.startTime = Infinity;
+        let endTime = 0;
+        for (const { keyframes } of channels) {
+            if (!keyframes.length) continue;
+            this.startTime = Math.min(this.startTime, keyframes[0].time);
+            endTime = Math.max(endTime, keyframes[keyframes.length - 1].time);
         }
+        if (this.startTime === Infinity) this.startTime = 0;
+        this.duration = endTime - this.startTime;
     }
 
     // Plays the entire animation.
@@ -170,15 +172,11 @@ export class KeyframeAnimation implements Component {
             return;
         }
 
-        if (this.passedTime > this.duration && this.isLooping) {
-            this.passedTime = 0.0;
-        }
-
-        for (const channel of this.channels) {
-            channel.update(entity, this.passedTime);
-        }
-
         this.passedTime += dt;
+        if (this.isLooping && this.duration > 0) this.passedTime %= this.duration;
+        for (const channel of this.channels) {
+            channel.update(entity, this.startTime + this.passedTime);
+        }
     }
 }
 

@@ -4,7 +4,6 @@ import { updateBuffers } from "./systems/BufferUpdateSystem.ts";
 import { prepareRendering } from "./systems/PrepareRenderSystem.ts";
 import { render } from "./systems/RenderSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
-import { animate as animateScene } from "./systems/AnimationSystem.ts";
 import { createBuffers } from "./systems/BufferInitSystem.ts";
 import { Camera } from "./components/Camera.ts";
 import { Transform } from "./components/Transform.ts";
@@ -214,7 +213,6 @@ function update(timestamp: number) {
         return;
     }
 
-    animateScene(scene, dt);
     const action = updateGame(scene, dt);
     if (action === "openKeypad") keypad.open();
     if (endingScreen && exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {

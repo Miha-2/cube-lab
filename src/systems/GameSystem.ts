@@ -3,11 +3,13 @@ import { Transform } from "../components/Transform.ts";
 import type { Scene } from "../Scene.ts";
 import { getPlayerBoxContacts, resolvePlayerBoxMovement, tryPlayerStep, syncBoxColliders } from "./BoxCollisionSystem.ts";
 import type { BoxBounds } from "./BoxCollisionSystem.ts";
-import { getHeldCubeCollider, updateCubeCarry } from "./CubeCarrySystem.ts";
+import { getHeldCubeCollider, releaseHeldCube, updateCubeCarry } from "./CubeCarrySystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updatePressurePlates } from "./PressurePlateSystem.ts";
 import { updateLever } from "./LeverSystem.ts";
+import { animate } from "./AnimationSystem.ts";
+import { bridgeShift, pitRespawn, updateBridges } from "./BridgeSystem.ts";
 import { updateKeypadTarget } from "./HubSystem.ts";
 
 const cameraSpeed = 7;
@@ -154,6 +156,8 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     const next = vec3.scaleAndAdd([0, 0, 0], location, forward, forwardInput * step);
     vec3.scaleAndAdd(next, next, right, rightInput * step);
 
+    next[0] += bridgeShift(scene, location, playerHalfWidth, playerEyeHeight, playerHalfWidth);
+
     // A held cube can block movement, but cannot support the player's feet.
     const heldCollider = getHeldCubeCollider(scene);
     const boxes = getPlayerBoxContacts(scene, location, playerEyeHeight, playerHalfWidth, headClearance, heldCollider);
@@ -178,6 +182,13 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     } else {
         next[1] = updateVerticalPosition(location[1], grounded, surfaces, dt);
     }
+    const checkpoint = pitRespawn(scene, [next[0], next[1] - playerEyeHeight, next[2]]);
+    if (checkpoint) {
+        releaseHeldCube(scene);
+        vec3.copy(next, checkpoint);
+        next[1] += playerEyeHeight;
+        verticalVelocity = 0;
+    }
     const offset = vec3.subtract([0, 0, 0], next, location);
     if (offset[0] === 0 && offset[1] === 0 && offset[2] === 0) return;
 
@@ -188,9 +199,11 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
 
 // Updates game logic once per frame. Delta time is in seconds.
 export function updateGame(scene: Scene, dt: number) {
+    animate(scene, dt);
     updateSignalIndicators(scene);
     computeTransforms(scene);
     syncBoxColliders(scene);
+    updateBridges(scene);
     const transform = scene.getEntityByName("PlayerCamera")?.getComponent(Transform);
     if (!transform) return;
 

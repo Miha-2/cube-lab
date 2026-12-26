@@ -38,14 +38,14 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
         }
     }
     // Resolve the changed signals before moving the door panels that follow them.
-    updatePuzzleSignals(scene, player);
-    updateSlidingDoors(scene, dt);
+    if (held) weights.push(getWorldBoxBounds(held));
+    const fenceMoved = updatePuzzleSignals(scene, player, weights, dt);
+    updateSlidingDoors(scene, dt, fenceMoved);
 }
 
 // At scene load, place panels directly at their starting targets.
-export function updateSlidingDoors(scene: Scene, dt?: number) {
+export function updateSlidingDoors(scene: Scene, dt?: number, geometryMoved = false) {
     const getEntitySignal = updateSignalIndicators(scene);
-    let panelMoved = false;
     for (const entity of scene.getEntitiesByComponent(SlidingDoor)) {
         const panel = entity.getComponent(SlidingDoor)!;
         const transform = entity.getComponent(Transform)!;
@@ -57,11 +57,11 @@ export function updateSlidingDoors(scene: Scene, dt?: number) {
         const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
         if (nextX !== x) {
             transform.location = [nextX, y, z];
-            panelMoved = true;
+            geometryMoved = true;
         }
     }
     // Move the panel colliders too, so the passage opens with the visible door.
-    if (panelMoved) {
+    if (geometryMoved) {
         computeTransforms(scene);
         syncBoxColliders(scene);
     }
