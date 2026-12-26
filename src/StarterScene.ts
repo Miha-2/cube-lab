@@ -9,6 +9,7 @@ import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { connectRoomWiring } from "./RoomWiring.ts";
 import { addLaserBarriers } from "./LaserLayout.ts";
 import { addDoorLinings } from "./DoorLinings.ts";
+import { addClueProps } from "./ClueProps.ts";
 import type { Scene } from "./Scene.ts";
 import { playerEyeHeight } from "./systems/GameSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
@@ -63,6 +64,7 @@ export async function createStarterScene() {
         throw Error("The exported map does not contain a playable scene.");
     }
     addDoorLinings(scene);
+    addClueProps(scene);
     computeTransforms(scene);
     addMapColliders(scene);
     initializeCubeCarry(scene, parser.data);

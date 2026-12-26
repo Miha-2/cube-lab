@@ -14,9 +14,7 @@ export type ComponentConstructor<T extends Component = Component> = new (...args
 export type MaterialConstructor<T extends Material = Material> = new (...args: any[]) => T;
 
 
-// Creates a cube entity.
-// Returns An entity with mesh and transform
-export async function createCube() {
+export function createCubeGeometry() {
     const vertices = new Float32Array([
         // Position      Normal       UV      Tangent
         -1, -1, -1,     -1, 0, 0,    0, 1,    0, 0, 1,
@@ -59,6 +57,11 @@ export async function createCube() {
         20, 21, 22,    22, 21, 23,
     ]);
     
+    return { vertices, indices };
+}
+
+export async function createCube() {
+    const { vertices, indices } = createCubeGeometry();
     const texture = await createTempTexture();
     const material = new BasicMaterial(texture, vec4.fromValues(1, 1, 1, 1));
 
