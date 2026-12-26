@@ -64,10 +64,11 @@ fn sampleScene(uv: vec2f) -> vec3f {
 
 fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
     let texel = 1.0 / vec2f(textureDimensions(scene));
-    let nw = luma(sampleScene(uv + texel * vec2f(-1, -1)));
-    let ne = luma(sampleScene(uv + texel * vec2f( 1, -1)));
-    let sw = luma(sampleScene(uv + texel * vec2f(-1,  1)));
-    let se = luma(sampleScene(uv + texel * vec2f( 1,  1)));
+    // Sample at pixel corners so a thin stroke contributes to the edge direction.
+    let nw = luma(sampleScene(uv + texel * vec2f(-0.5, -0.5)));
+    let ne = luma(sampleScene(uv + texel * vec2f( 0.5, -0.5)));
+    let sw = luma(sampleScene(uv + texel * vec2f(-0.5,  0.5)));
+    let se = luma(sampleScene(uv + texel * vec2f( 0.5,  0.5)));
     let mid = luma(center);
     let low = min(mid, min(min(nw, ne), min(sw, se)));
     let high = max(mid, max(max(nw, ne), max(sw, se)));
@@ -75,16 +76,17 @@ fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
         return center;
     }
 
-    // Sample along the edge, limiting the search to eight pixels on either side.
+    // Limit the span to two pixels on either side to preserve small lettering.
     let direction = vec2f((sw + se) - (nw + ne), (nw + sw) - (ne + se));
     let reduction = max((nw + ne + sw + se) / 32.0, 1.0 / 128.0);
     let span = direction / (min(abs(direction.x), abs(direction.y)) + reduction);
-    let step = clamp(span, vec2f(-8), vec2f(8)) * texel;
+    let step = clamp(span, vec2f(-4), vec2f(4)) * texel;
     let inner = 0.5 * (sampleScene(uv - step / 6.0) + sampleScene(uv + step / 6.0));
     let wide = 0.5 * inner + 0.25 * (sampleScene(uv - step * 0.5) + sampleScene(uv + step * 0.5));
     // Reject samples that cross into a different brightness range, e.g. around thin digits.
     let brightness = luma(wide);
-    return select(wide, inner, brightness < low || brightness > high);
+    let filtered = select(wide, inner, brightness < low || brightness > high);
+    return mix(center, filtered, 0.7);
 }
 
 fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
