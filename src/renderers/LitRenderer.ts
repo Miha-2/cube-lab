@@ -29,6 +29,7 @@ export class LitRenderer {
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
     private frameLighting?: { buffer: GPUBuffer; data: Float32Array<ArrayBuffer>; bindGroup: GPUBindGroup };
     private readonly hdr: Pipelines;
+    private readonly msaa: Pipelines;
     private readonly direct: Pipelines;
     private readonly impactBuffer: GPUBuffer;
     private readonly impactData: Float32Array<ArrayBuffer>;
@@ -192,9 +193,10 @@ export class LitRenderer {
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
         });
         const impactLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.frameBindGroupLayout] });
-        const createPipelines = (entryPoint: string, targets: GPUColorTargetState[]) => {
+        const createPipelines = (entryPoint: string, targets: GPUColorTargetState[], count = 1) => {
             const create = (skinned: boolean, clipPanel = false) => this.device.createRenderPipeline({
                 label: skinned ? 'LitSkinnedPipeline' : 'LitPipeline',
+                multisample: { count },
                 layout: skinned ? skinnedPipelineLayout : pipelineLayout,
                 vertex: {
                     module: shaderModule,
@@ -210,6 +212,7 @@ export class LitRenderer {
             });
             const impact = this.device.createRenderPipeline({
                 label: 'LaserImpact',
+                multisample: { count },
                 layout: impactLayout,
                 vertex: {
                     module: shaderModule, entryPoint: 'impactVertex',
@@ -227,7 +230,9 @@ export class LitRenderer {
             });
             return { regular: create(false), panel: create(false, true), skinned: create(true), impact };
         };
-        this.hdr = createPipelines('fragment', [{ format: outputTextureFormat }, { format: outputTextureFormat }]);
+        const hdrTargets = [{ format: outputTextureFormat }, { format: outputTextureFormat }];
+        this.hdr = createPipelines('fragment', hdrTargets);
+        this.msaa = createPipelines('fragment', hdrTargets, 4);
         this.direct = createPipelines('fragmentDirect', [{ format: renderState.canvasViewFormat }]);
 
         // Bind Groups
@@ -342,7 +347,7 @@ export class LitRenderer {
     // Renders the scene in the given render pass
     // pass: render pass to draw in
     // scene: the scene to render
-    render(pass: GPURenderPassEncoder, scene: Scene, target: "hdr" | "direct",
+    render(pass: GPURenderPassEncoder, scene: Scene, target: "hdr" | "msaa" | "direct",
         projection: mat4 | undefined = this.camera.getComponent(Camera)?.perspectiveProjection,
         view: mat4 | null | undefined = this.camera.getComponent(Transform)?.viewMatrix
     ) {

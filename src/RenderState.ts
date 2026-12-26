@@ -25,7 +25,8 @@ export class RenderState {
     sceneDepthTexture: RenderTexture;
     readonly bloom: BloomRenderer;
     postProcessing = true;
-    fxaa = true;
+    antiAliasing: "OFF" | "FXAA" | "MSAA" = "MSAA";
+    private multisample?: { scene: RenderTexture; emission: RenderTexture; depth: RenderTexture };
     imageTextures: Map<ImageBitmap, RenderTexture> = new Map();
     // NOTE: Only a single default sampler is used!
     // You will need to modify this if you want to use a different sampler for some textures.
@@ -55,19 +56,43 @@ export class RenderState {
 
         // Initialize textures
 
-        const sceneDepthTexture = this.device.createTexture({
-            label: 'sceneDepthTexture',
-            format: 'depth24plus',
-            size: [this.canvas.width, this.canvas.height],
-            usage: GPUTextureUsage.RENDER_ATTACHMENT
-        });
-        const sceneDepthTextureview = sceneDepthTexture.createView();
-        this.sceneDepthTexture = { texture: sceneDepthTexture, view: sceneDepthTextureview };
+        this.sceneDepthTexture = this.createAttachment('Scene depth', 'depth24plus', 1);
 
         this.sampler = this.device.createSampler({
             addressModeU: 'repeat',
             addressModeV: 'repeat'
         });
+    }
+
+    private createAttachment(label: string, format: GPUTextureFormat, sampleCount: number): RenderTexture {
+        const texture = this.device.createTexture({
+            label, format, sampleCount,
+            size: [this.canvas.width, this.canvas.height],
+            usage: GPUTextureUsage.RENDER_ATTACHMENT
+        });
+        return { texture, view: texture.createView() };
+    }
+
+    private releaseMultisampleTargets() {
+        if (!this.multisample) return;
+        this.multisample.scene.texture.destroy();
+        this.multisample.emission.texture.destroy();
+        this.multisample.depth.texture.destroy();
+        this.multisample = undefined;
+    }
+
+    // Allocate the full-resolution 4x attachments only while MSAA is in use.
+    getMultisampleTargets() {
+        if (!this.postProcessing || this.antiAliasing !== "MSAA") {
+            this.releaseMultisampleTargets();
+            return;
+        }
+        this.multisample ??= {
+            scene: this.createAttachment('MSAA scene', this.bloom.format, 4),
+            emission: this.createAttachment('MSAA emission', this.bloom.format, 4),
+            depth: this.createAttachment('MSAA depth', this.sceneDepthTexture.texture.format, 4)
+        };
+        return this.multisample;
     }
 
     private configureCanvas() {
@@ -115,18 +140,11 @@ export class RenderState {
     // height: Canvas height
     updateRenderTextureSizes(width: number, height: number) {
         this.bloom.resize(width, height);
+        this.releaseMultisampleTargets();
         this.sceneDepthTexture.texture.destroy();
-
-        this.sceneDepthTexture.texture = this.device.createTexture({
-            label: 'sceneDepthTexture',
-            format: 'depth24plus',
-            size: [width, height],
-            usage: GPUTextureUsage.RENDER_ATTACHMENT
-        });
-        this.sceneDepthTexture.view = this.sceneDepthTexture.texture.createView();
-
         this.canvas.width = width;
         this.canvas.height = height;
+        this.sceneDepthTexture = this.createAttachment('Scene depth', 'depth24plus', 1);
 
         this.configureCanvas();
     }

@@ -8,21 +8,24 @@ import type { Scene } from "../Scene.ts";
 export function render(state: RenderState, scene: Scene) {
     const canvas = state.context.getCurrentTexture().createView({ format: state.canvasViewFormat });
     const postProcessing = state.postProcessing;
-    const depthView = state.sceneDepthTexture.view;
+    const msaa = state.getMultisampleTargets();
+    const depthView = msaa?.depth.view ?? state.sceneDepthTexture.view;
 
     const commandEncoder = state.device.createCommandEncoder();
 
     const colors: GPURenderPassColorAttachment[] = [{
-        view: postProcessing ? state.bloom.sceneView : canvas,
+        view: msaa?.scene.view ?? (postProcessing ? state.bloom.sceneView : canvas),
+        resolveTarget: msaa && state.bloom.sceneView,
         loadOp: 'clear',
-        storeOp: 'store',
+        storeOp: msaa ? 'discard' : 'store',
         clearValue: [0.003, 0.005, 0.009, 1.0]
     }];
     if (postProcessing) {
         colors.push({
-            view: state.bloom.emissionView,
+            view: msaa?.emission.view ?? state.bloom.emissionView,
+            resolveTarget: msaa && state.bloom.emissionView,
             loadOp: 'clear',
-            storeOp: 'store',
+            storeOp: msaa ? 'discard' : 'store',
             clearValue: [0, 0, 0, 0]
         });
     }
@@ -37,9 +40,9 @@ export function render(state: RenderState, scene: Scene) {
         }
     });
 
-    state.litRenderer?.render(renderPass, scene, postProcessing ? "hdr" : "direct");
+    state.litRenderer?.render(renderPass, scene, msaa ? "msaa" : postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.fxaa);
+    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA");
     state.device.queue.submit([commandEncoder.finish()]);
 }

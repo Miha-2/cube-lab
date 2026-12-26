@@ -94,9 +94,35 @@ const interactionHint = document.getElementById("interaction-hint");
 const interactionAction = document.getElementById("interaction-action");
 const endingScreen = document.getElementById("ending-screen");
 const postProcessingHint = document.getElementById("post-processing")!;
+const fpsHint = document.getElementById("fps")!;
+let sampleStart: number | undefined;
+let frameCount = 0;
+
+function resetFPS() {
+    sampleStart = undefined;
+    frameCount = 0;
+    fpsHint.textContent = "– FPS";
+}
+
+function updateFPS(timestamp: number) {
+    if (sampleStart === undefined) {
+        sampleStart = timestamp;
+        return;
+    }
+    frameCount++;
+    const elapsed = timestamp - sampleStart;
+    if (elapsed < 500) return;
+    fpsHint.textContent = `${Math.round(frameCount * 1000 / elapsed)} FPS`;
+    sampleStart = timestamp;
+    frameCount = 0;
+}
+
+document.addEventListener("visibilitychange", resetFPS);
+
 function updatePostProcessingHint() {
+    const aa = renderState.antiAliasing === "MSAA" ? "4× MSAA" : renderState.antiAliasing;
     postProcessingHint.textContent = renderState.postProcessing
-        ? `[P] Post-processing: ON   [F] FXAA: ${renderState.fxaa ? "ON" : "OFF"}`
+        ? `[P] Post-processing: ON   [F] AA: ${aa}`
         : "[P] Post-processing: OFF";
 }
 updatePostProcessingHint();
@@ -106,10 +132,13 @@ window.addEventListener("keydown", event => {
     if (event.code === "KeyP") {
         renderState.postProcessing = !renderState.postProcessing;
     } else if (event.code === "KeyF" && renderState.postProcessing) {
-        renderState.fxaa = !renderState.fxaa;
+        const modes = ["OFF", "FXAA", "MSAA"] as const;
+        const next = (modes.indexOf(renderState.antiAliasing) + 1) % modes.length;
+        renderState.antiAliasing = modes[next];
     } else {
         return;
     }
+    resetFPS();
     updatePostProcessingHint();
 });
 
@@ -180,6 +209,7 @@ function update(timestamp: number) {
     lastTime = timestamp;
 
     if (keypad.isOpen) {
+        if (sampleStart !== undefined) resetFPS();
         requestAnimationFrame(update);
         return;
     }
@@ -199,6 +229,7 @@ function update(timestamp: number) {
     updateBuffers(renderState, scene);
 
     render(renderState, scene);
+    updateFPS(timestamp);
 
     requestAnimationFrame(update);
 }
