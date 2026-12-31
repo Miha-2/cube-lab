@@ -9,10 +9,10 @@ export function createHud(canvas: HTMLCanvasElement) {
     const panel = "#101923ed";
     const mono = 'Consolas, "Liberation Mono", monospace';
     let previous = "";
-    return (seconds: number, zoom: number, prompt: Prompt | undefined, stats: string, fps: string) => {
+    return (seconds: number | undefined, zoom: number, prompt: Prompt | undefined, stats: string, fps: string) => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
-        const time = formatTime(seconds);
-        const magnification = zoom > 1 ? "  " + zoom.toFixed(1).replace(".", ",") + "×" : "";
+        const time = seconds === undefined ? "" : formatTime(seconds);
+        const magnification = zoom > 1 ? (time ? "  " : "") + zoom.toFixed(1).replace(".", ",") + "×" : "";
         const key = [w, h, time, magnification, prompt?.text, prompt?.x, prompt?.y, stats, fps].join("|");
         if (previous === key) return;
         previous = key;
@@ -32,15 +32,17 @@ export function createHud(canvas: HTMLCanvasElement) {
 
         ctx.font = "bold 14px " + mono;
         const timerWidth = 22 + Math.ceil(ctx.measureText(time + magnification).width);
-        ctx.fillStyle = panel;
-        ctx.fillRect(14, h - 42, timerWidth, 30);
-        ctx.fillStyle = blue;
-        ctx.fillRect(14, h - 42, 3, 30);
-        ctx.fillStyle = "white";
-        ctx.fillText(time, 25, h - 26);
-        if (magnification) {
-            ctx.fillStyle = ice;
-            ctx.fillText(magnification, 25 + ctx.measureText(time).width, h - 26);
+        if (time || magnification) {
+            ctx.fillStyle = panel;
+            ctx.fillRect(14, h - 42, timerWidth, 30);
+            ctx.fillStyle = blue;
+            ctx.fillRect(14, h - 42, 3, 30);
+            ctx.fillStyle = "white";
+            ctx.fillText(time, 25, h - 26);
+            if (magnification) {
+                ctx.fillStyle = ice;
+                ctx.fillText(magnification, 25 + ctx.measureText(time).width, h - 26);
+            }
         }
 
         if (prompt) {

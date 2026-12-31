@@ -8,14 +8,17 @@ import type { Scene } from "../Scene.ts";
 // scene: the scene
 export function render(state: RenderState, scene: Scene, camera: Camera) {
     const canvas = state.context.getCurrentTexture().createView({ format: state.canvasViewFormat });
-    const postProcessing = state.postProcessing;
+    const { postProcessing, shadows, laserEffects } = state.settings;
     const msaa = state.getMultisampleTargets();
     const depthView = msaa?.depth.view ?? state.sceneDepthTexture.view;
 
     const commandEncoder = state.device.createCommandEncoder();
 
-    state.litRenderer?.shadows.render(commandEncoder);
-    state.litRenderer?.sparks.update(commandEncoder, scene);
+    if (shadows) state.litRenderer?.shadows.render(commandEncoder);
+    if (state.litRenderer) {
+        if (laserEffects) state.litRenderer.sparks.update(commandEncoder, scene);
+        else state.litRenderer.sparks.count = 0;
+    }
     const colors: GPURenderPassColorAttachment[] = [{
         view: msaa?.scene.view ?? (postProcessing ? state.bloom.sceneView : canvas),
         resolveTarget: msaa && state.bloom.sceneView,
@@ -46,6 +49,6 @@ export function render(state: RenderState, scene: Scene, camera: Camera) {
     state.litRenderer?.render(renderPass, scene, msaa ? "msaa" : postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA", camera);
+    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.settings, camera);
     state.device.queue.submit([commandEncoder.finish()]);
 }

@@ -15,7 +15,7 @@ import { updateKeypadTarget } from "./HubSystem.ts";
 
 const cameraSpeed = 7;
 const sprintSpeed = 10.5;
-const maxZoom = 2.5;
+let maxZoom = 2.5;
 const maxStepHeight = 0.12;
 const maxWalkableSlope = Math.PI / 6;
 const slideSpeed = 3;
@@ -26,7 +26,8 @@ const gravity = 9.81;
 const jumpSpeed = 6.3;
 let mouseSensitivity = 0.002;
 
-export function setLookSettings(sensitivity: number) {
+export function setLookSettings(sensitivity: number, zoom: number) {
+    maxZoom = zoom;
     mouseSensitivity = 0.002 * sensitivity;
 }
 

@@ -135,8 +135,19 @@
         border: 1px solid #444e56;
         box-shadow: inset 0 1px #526579, 0 2px #080f18;
       }
-      .settings { display: grid; gap: 14px; font-size: 14px; }
+      #menu-panel[data-mode=settings] { width: min(840px, 100%); }
+      .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; font-size: 14px; }
+      .settings section { display: grid; align-content: start; gap: 12px; }
+      .settings h2 { margin: 0 0 2px; padding-bottom: 7px; color: var(--ice); font-size: 13px; letter-spacing: .12em; border-bottom: 1px solid #405669; }
+      .settings select { grid-column: 2 / -1; justify-self: end; padding: 5px 10px; background: #101923; border: 1px solid #55758d; color: var(--ice); font: inherit; cursor: pointer; }
+      .settings label:has(:disabled) { opacity: .46; }
+      .settings :disabled { cursor: default; }
+      @media (max-width: 780px) {
+        #menu-panel[data-mode=settings] { width: min(460px, 100%); }
+        .settings { grid-template-columns: 1fr; }
+      }
       .settings label { display: grid; grid-template-columns: 1fr 30% 52px; align-items: center; column-gap: 8px; }
+      .settings label:has(input[type=checkbox]) { grid-template-columns: 1fr auto auto; }
       .settings output { grid-column: 3; grid-row: 1; text-align: right; color: var(--ice); font-variant-numeric: tabular-nums; }
       .settings input { cursor: pointer; margin: 0; accent-color: var(--ice); }
       .settings input[type=range] { height: 20px; appearance: none; background: transparent; grid-column: 2; grid-row: 1; width: 100%; }
@@ -177,7 +188,7 @@
         #overlay { padding: 10px; }
         .settings label { grid-template-columns: 1fr auto; row-gap: 6px; }
         .settings input[type=range] { grid-row: 2; grid-column: 1 / -1; }
-        .settings output, .settings input[type=checkbox] { grid-column: 2; }
+        .settings output, .settings label input[type=checkbox] { grid-column: 2; }
       }
       #keypad { width: min(374px, calc(100vw - 24px)); }
       .panel, #keypad {
@@ -227,7 +238,7 @@
       #keypad button:disabled { opacity: .48; cursor: default; }
       button:enabled:hover { filter: brightness(1.2); }
       button:enabled:active { --depth: 1px; transform: translateY(3px); filter: brightness(.9); }
-      button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
     </style>
   </head>
   <body>
@@ -255,12 +266,39 @@
           <dt><kbd>F</kbd></dt><dd>Glajenje robov</dd>
         </dl>
         <div class="settings">
-          <label>Občutljivost miške <output id="sensitivity-value"></output>
-            <input id="sensitivity" type="range"></label>
-          <label>Vidno polje <output id="fov-value"></output>
-            <input id="fov" type="range"></label>
-          <label>Zvočni učinki <input id="sound" type="checkbox"></label>
-          <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
+          <section>
+            <h2>Pogled</h2>
+            <label>Občutljivost miške <output id="sensitivity-value"></output><input id="sensitivity" type="range"></label>
+            <label>Povečava (Q) <output id="zoom-value"></output><input id="zoom" type="range"></label>
+            <label>Vidno polje <output id="fov-value"></output><input id="fov" type="range"></label>
+            <label>Širši pogled v teku <output id="sprintFov-value"></output><input id="sprintFov" type="range"></label>
+          </section>
+          <section>
+            <h2>Igra</h2>
+            <label>Zvočni učinki <input id="sound" type="checkbox"></label>
+            <label>Prikaži čas <input id="timer" type="checkbox"></label>
+            <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
+            <label>Animacija in iskre laserjev <input id="laserEffects" type="checkbox"></label>
+          </section>
+          <section>
+            <h2>Obdelava slike</h2>
+            <label>Naknadna obdelava <input id="postProcessing" type="checkbox"></label>
+            <label>Glajenje robov <select id="antiAliasing" data-post>
+              <option value="OFF">IZKLOP</option><option value="FXAA">FXAA</option><option value="MSAA">4× MSAA</option>
+            </select></label>
+            <label>Zameglitev v teku <output id="motionBlur-value"></output><input id="motionBlur" type="range" data-post></label>
+            <label>Sij luči (Bloom) <input id="bloom" type="checkbox" data-post></label>
+            <label>Senčenje stikov (SSAO) <input id="ssao" type="checkbox" data-post></label>
+            <label>Temnenje robov <input id="vignette" type="checkbox" data-post></label>
+          </section>
+          <section>
+            <h2>Svetloba in površine</h2>
+            <label>Mehke sence (PCF) <input id="shadows" type="checkbox"></label>
+            <label>Globinska megla <input id="fog" type="checkbox"></label>
+            <label>Odsevi <input id="reflections" type="checkbox"></label>
+            <label>Preslikava normal <input id="normalMapping" type="checkbox"></label>
+            <label>Paralaksa tal <input id="parallax" type="checkbox"></label>
+          </section>
         </div>
         <div class="actions">
           <button id="play" class="primary">Začni igro</button>

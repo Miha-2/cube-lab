@@ -18,7 +18,7 @@ import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
 import { createKeypadDialog } from "./KeypadDialog.ts";
 import { createOverlay, PlayerFacingError } from "./Overlay.ts";
-import { loadBestTime, loadSettings, recordTime, saveSettings } from "./Settings.ts";
+import { aaModes, loadBestTime, loadSettings, recordTime, saveSettings } from "./Settings.ts";
 import type { Scene } from "./Scene.ts";
 
 // Longest simulated step. A longer gap (stalled tab, debugger) is not replayed,
@@ -99,6 +99,7 @@ async function start() {
     if (!canvas) throw Error("Could not find a canvas!");
     overlay.showLoading("Pripravljam prizor …");
     const renderState = new RenderState(device, canvas);
+    renderState.setEffects(settings);
     computeTransforms(scene);
     createBuffers(renderState, scene);
     await prepareRendering(renderState, scene);
@@ -134,8 +135,11 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     let redraw = true;
     applySettings = () => {
         redraw = true;
-        setLookSettings(settings.sensitivity);
+        setLookSettings(settings.sensitivity, settings.zoom);
         camera.fovy = settings.fov * Math.PI / 180;
+        camera.sprintFov = settings.sprintFov;
+        renderState.setEffects(settings);
+        updatePostProcessingHint();
     };
 
     function resize() {
@@ -176,12 +180,11 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     }
 
     function updatePostProcessingHint() {
-        const aa = renderState.antiAliasing === "MSAA" ? "4× MSAA" : renderState.antiAliasing;
-        stats = renderState.postProcessing
+        const aa = settings.antiAliasing === "MSAA" ? "4× MSAA" : settings.antiAliasing;
+        stats = settings.postProcessing
             ? `[P] Post-processing: ON   [F] AA: ${aa}`
             : "[P] Post-processing: OFF";
     }
-    updatePostProcessingHint();
     applySettings();
 
     window.addEventListener("keydown", event => {
@@ -195,16 +198,14 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             recaptureMouse();
         }
         if (event.code === "KeyP") {
-            renderState.postProcessing = !renderState.postProcessing;
-        } else if (event.code === "KeyF" && renderState.postProcessing) {
-            const modes = ["OFF", "FXAA", "MSAA"] as const;
-            const next = (modes.indexOf(renderState.antiAliasing) + 1) % modes.length;
-            renderState.antiAliasing = modes[next];
+            overlay.updateSettings({ postProcessing: !settings.postProcessing });
+        } else if (event.code === "KeyF" && settings.postProcessing) {
+            const next = (aaModes.indexOf(settings.antiAliasing) + 1) % aaModes.length;
+            overlay.updateSettings({ antiAliasing: aaModes[next] });
         } else {
             return;
         }
         resetFPS();
-        updatePostProcessingHint();
     });
 
     // Menu, pause and pointer capture.
@@ -359,7 +360,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             render(renderState, scene, camera!);
             if (state === "playing" && !keypad.isOpen) {
                 updateFPS(timestamp);
-                drawHud(elapsed, camera!.zoom, prompt, settings.showStats ? stats : "", fps);
+                drawHud(settings.timer ? elapsed : undefined, camera!.zoom, prompt, settings.showStats ? stats : "", fps);
             }
         } catch (error) {
             fail(error);

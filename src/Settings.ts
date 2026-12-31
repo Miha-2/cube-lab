@@ -1,26 +1,29 @@
 // Player preferences, kept in localStorage between visits.
 // Storage can be unavailable (private mode, blocked cookies), so every access is guarded.
 
-export type Settings = {
-    // Multiplier for the base mouse sensitivity.
-    sensitivity: number;
-    // Vertical field of view in degrees.
-    fov: number;
-    sound: boolean;
-    showStats: boolean;
-};
-
-export const defaultSettings: Readonly<Settings> = {
-    sensitivity: 1,
-    fov: 65,
-    sound: true,
-    showStats: true,
-};
-
+export const aaModes = ["OFF", "FXAA", "MSAA"] as const;
 export const settingLimits = {
     sensitivity: { min: 0.25, max: 3, step: 0.05 },
     fov: { min: 50, max: 100, step: 1 },
+    zoom: { min: 1, max: 4, step: 0.1 },
+    sprintFov: { min: 0, max: 15, step: 1 },
+    motionBlur: { min: 0, max: 100, step: 5 },
 } as const;
+
+export const switches = [
+    "sound", "showStats", "timer", "postProcessing", "ssao", "bloom", "vignette", "shadows",
+    "fog", "reflections", "normalMapping", "parallax", "laserEffects"
+] as const;
+
+export type Settings = Record<keyof typeof settingLimits, number> &
+    Record<typeof switches[number], boolean> & { antiAliasing: typeof aaModes[number] };
+
+export const defaultSettings: Readonly<Settings> = {
+    sensitivity: 1, fov: 65, zoom: 2.5, sprintFov: 10, motionBlur: 100,
+    sound: true, timer: true, showStats: true, postProcessing: true, antiAliasing: "MSAA",
+    ssao: true, bloom: true, vignette: true, shadows: true, fog: true,
+    reflections: true, normalMapping: true, parallax: true, laserEffects: true,
+};
 
 const settingsKey = "cube-lab:settings";
 const bestTimeKey = "cube-lab:best-time";
@@ -53,12 +56,16 @@ export function loadSettings(): Settings {
     } catch {
         // Ignore a corrupted entry and fall back to defaults.
     }
-    return {
-        sensitivity: clamp(stored.sensitivity, settingLimits.sensitivity, defaultSettings.sensitivity),
-        fov: clamp(stored.fov, settingLimits.fov, defaultSettings.fov),
-        sound: typeof stored.sound === "boolean" ? stored.sound : defaultSettings.sound,
-        showStats: typeof stored.showStats === "boolean" ? stored.showStats : defaultSettings.showStats,
-    };
+    const settings = { ...defaultSettings };
+    for (const name of Object.keys(settingLimits) as (keyof typeof settingLimits)[]) {
+        settings[name] = clamp(stored[name], settingLimits[name], defaultSettings[name]);
+    }
+    for (const name of switches) {
+        const value = stored[name];
+        if (typeof value === "boolean") settings[name] = value;
+    }
+    settings.antiAliasing = aaModes.find(mode => mode === stored.antiAliasing) ?? defaultSettings.antiAliasing;
+    return settings;
 }
 
 export function saveSettings(settings: Settings) {

@@ -10,6 +10,7 @@ import type { Component } from "../Component.ts";
 export class Camera implements Component {
     private _zoom = 1;
     private _sprint = 0;
+    private _sprintFov = 10;
     private _aspect: number;    // aspect=width/height (of viewing plane)
     private _fovy: number;      // vertical field of view angle (in radians)
     private _near: number;      // distance of near plane
@@ -29,6 +30,11 @@ export class Camera implements Component {
         this._far = far;
 
         this._perspectiveMatrix = mat4.create();
+        this._isDirty = true;
+    }
+
+    set sprintFov(degrees: number) {
+        this._sprintFov = degrees;
         this._isDirty = true;
     }
 
@@ -91,7 +97,7 @@ export class Camera implements Component {
         if (this._isDirty) {
             mat4.perspectiveZO(
                 this._perspectiveMatrix,
-                this._fovy + this._sprint * (10 * Math.PI / 180),
+                this._fovy + this._sprint * (this._sprintFov * Math.PI / 180),
                 this._aspect,
                 this._near,
                 this._far

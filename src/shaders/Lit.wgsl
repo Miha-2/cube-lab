@@ -119,6 +119,15 @@ struct RoomBounds {
 @group(0) @binding(5) var<uniform> lightProjection: mat4x4f;
 @group(0) @binding(6) var shadowDepth: texture_depth_2d;
 @group(0) @binding(7) var shadowSampler: sampler_comparison;
+struct Effects {
+    shadows: u32,
+    fog: u32,
+    reflections: u32,
+    normalMapping: u32,
+    parallax: u32,
+    laserEffects: u32,
+}
+@group(0) @binding(8) var<uniform> effects: Effects;
 @group(1) @binding(0) var<uniform> model: Model;
 @group(2) @binding(0) var<uniform> material: Material;
 @group(2) @binding(1) var baseTexture: texture_2d<f32>;
@@ -229,21 +238,34 @@ struct FragmentOutput {
 override clipPanel: bool = false;
 
 fn shade(input: VertexOutput) -> FragmentOutput {
-    let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     if (clipPanel && input.clipDistance < 0.0) { discard; }
     let geometricNormal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
+    let toCamera = camera.worldPosition.xyz - input.worldPosition;
+    let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));
     var normal = geometricNormal;
+    var uv = input.uv;
     if (textureDimensions(normalTexture).x > 1u) {
         let t = input.worldTangent - normal * dot(input.worldTangent, normal);
         if (dot(t, t) > 0.0001) {
             let tangent = normalize(t);
             let bitangent = cross(normal, tangent);
-            let encoded = textureSampleLevel(normalTexture, textureSampler, input.uv, 0.0).rgb;
-            normal = normalize(mat3x3f(tangent, bitangent, normal) * (encoded * 2.0 - 1.0));
+            let basis = mat3x3f(tangent, bitangent, normal);
+            if (effects.parallax != 0u) {
+                // One texture repeat per metre. Offset the sample into the recessed
+                // edge along the view ray, limiting distortion at grazing angles.
+                let eye = transpose(basis) * viewDirection;
+                let depth = 1.0 - textureSampleLevel(normalTexture, textureSampler, uv, 0.0).b;
+                let offset = eye.xy * (0.009 * depth / max(eye.z, 0.28));
+                uv = floor(uv) + clamp(fract(uv) - offset, vec2f(0.0), vec2f(1.0));
+            }
+            if (effects.normalMapping != 0u) {
+                let xy = (textureSampleLevel(normalTexture, textureSampler, uv, 0.0).rg * 255.0 - 128.0) / 127.0;
+                let z = sqrt(max(0.0, 1.0 - dot(xy, xy)));
+                normal = basis * vec3f(xy, z);
+            }
         }
     }
-    let toCamera = camera.worldPosition.xyz - input.worldPosition;
-    let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));
+    let base = textureSampleLevel(baseTexture, textureSampler, uv, 0.0) * material.baseColorFactor;
     var direct = vec3f(0.0);
     for (var i = 0u; i < arrayLength(&lights); i++) {
         let light = lights[i];
@@ -269,18 +291,21 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         let specular = pow(max(dot(reflected, viewDirection), 0.0), 32.0);
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
         var attenuation = rangeFactor / safeDistanceSquared;
-        if (directional) { attenuation = visibility(input.worldPosition, geometricNormal); }
+        if (directional) {
+            attenuation = 1.0;
+            if (effects.shadows != 0u) { attenuation = visibility(input.worldPosition, geometricNormal); }
+        }
         let radiance = light.colorInvRangeSquared.rgb * (light.vectorIntensity.w * attenuation);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
     var emission = material.emission;
-    if (input.beamDistance >= 0.0) {
+    if (effects.laserEffects != 0u && input.beamDistance >= 0.0) {
         let phase = fract(input.beamDistance / 1.8 - camera.seconds * 1.25);
         let pulse = 1.0 - smoothstep(0.0, 0.16, abs(phase - 0.5));
         emission = mix(emission * 0.9, vec3f(6.0, 3.4, 3.0), pulse);
     }
     var color = base.rgb * 0.05 + direct * 0.22 + emission * 1.1;
-    if (material.environmentStrength > 0.0) {
+    if (effects.reflections != 0u && material.environmentStrength > 0.0) {
         let direction = reflect(-viewDirection, normal);
         let room = reflectionRoom(input.worldPosition.xz);
         let lookup = boxProjectedDirection(input.worldPosition, direction, roomBounds[room]);
@@ -296,7 +321,7 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         color += environment * reflection * select(1.0, 1.67, isFloor);
     }
     // Leave nearby controls clear and fade distant emissive halos with their surfaces.
-    let fog = 0.42 * smoothstep(4.0, 24.0, length(toCamera));
+    let fog = f32(effects.fog) * 0.42 * smoothstep(4.0, 24.0, length(toCamera));
     let mist = mix(color, vec3f(0.065, 0.105, 0.15), fog);
     return FragmentOutput(vec4f(mist, base.a), vec4f(emission * (1.0 - fog), 1.0));
 }

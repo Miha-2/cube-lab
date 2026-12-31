@@ -30,6 +30,8 @@ assert(map.width > 1 && map.height > 1);
 assert.deepEqual([...floor.vertices.slice(8, 11)], [1, 0, 0]);
 const center = 4 * (map.width * (map.height / 2) + map.width / 2);
 assert.deepEqual([...map.data.slice(center, center + 3)], [128, 128, 255]);
+assert(map.data[2] < map.data[4 * 3 + 2 + 4 * map.width * 3] && map.data[center + 2] === 255,
+    'Blue channel stores a recessed edge and a full-height tile centre');
 assert(map.data[0] < 128 && map.data[(map.width - 1) * 4] > 128);
 assert(map.data[1] < 128 && map.data[(map.height - 1) * map.width * 4 + 1] > 128);
 assert.equal(cube[0].material.normalTexture, undefined);

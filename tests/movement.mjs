@@ -9,7 +9,7 @@ globalThis.fetch = async () => new Response(await readFile(new URL('../data/map/
 const { createStarterScene } = await import('../dist/StarterScene.js');
 const { Transform } = await import('../dist/components/Transform.js');
 const { Camera } = await import('../dist/components/Camera.js');
-const { updateGame, setGameInputPaused } = await import('../dist/systems/GameSystem.js');
+const { updateGame, setGameInputPaused, setLookSettings } = await import('../dist/systems/GameSystem.js');
 const scene = await createStarterScene();
 const camera = scene.getEntityByName('PlayerCamera').getComponent(Transform);
 const key = (code, down = true) => events.get(down ? 'keydown' : 'keyup')({ code, repeat: false });
@@ -74,3 +74,16 @@ updateGame(scene, 0.1);
 updateGame(scene, 0.1);
 close(lens.sprint, 0);
 close(lens.perspectiveProjection[5], scale);
+
+// Comfort settings must leave movement speed and base FOV intact.
+lens.sprintFov = 0;
+key('ShiftRight');
+place(3);
+updateGame(scene, 0.1);
+close(lens.perspectiveProjection[5], scale);
+close(Math.hypot(camera.location[0] - 3, camera.location[2] + 4), 1.05);
+setLookSettings(1, 3);
+key('KeyQ');
+updateGame(scene, 0.1);
+updateGame(scene, 0.1);
+close(lens.perspectiveProjection[5], scale * 3);

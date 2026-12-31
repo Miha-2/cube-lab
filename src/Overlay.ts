@@ -1,4 +1,4 @@
-import { formatTime, settingLimits, type Settings } from "./Settings.ts";
+import { formatTime, switches, settingLimits, type Settings } from "./Settings.ts";
 
 export type MenuMode = "start" | "pause";
 
@@ -45,36 +45,40 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     }
 
     // Settings controls apply immediately and are saved by the caller.
-    const sensitivity = element<HTMLInputElement>("sensitivity");
-    const sensitivityValue = element<HTMLOutputElement>("sensitivity-value");
-    const fov = element<HTMLInputElement>("fov");
-    const fovValue = element<HTMLOutputElement>("fov-value");
-    const sound = element<HTMLInputElement>("sound");
-    const showStats = element<HTMLInputElement>("show-stats");
-    for (const [input, limits] of [[sensitivity, settingLimits.sensitivity], [fov, settingLimits.fov]] as const) {
-        input.min = String(limits.min);
-        input.max = String(limits.max);
-        input.step = String(limits.step);
-    }
+    const ranges = Object.keys(settingLimits) as (keyof typeof settingLimits)[];
+    const aa = element<HTMLSelectElement>("antiAliasing");
+    const postControls = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-post]");
+    const checkbox = (name: typeof switches[number]) => element<HTMLInputElement>(name === "showStats" ? "show-stats" : name);
     function renderSettings() {
-        sensitivity.value = String(settings.sensitivity);
-        sensitivityValue.value = `${settings.sensitivity.toFixed(2).replace(".", ",")}×`;
-        fov.value = String(settings.fov);
-        fovValue.value = `${settings.fov}°`;
-        sound.checked = settings.sound;
-        showStats.checked = settings.showStats;
+        for (const name of ranges) {
+            const value = settings[name];
+            element<HTMLInputElement>(name).value = String(value);
+            element<HTMLOutputElement>(name + "-value").value = name === "sensitivity" || name === "zoom"
+                ? value.toFixed(name === "zoom" ? 1 : 2).replace(".", ",") + "×"
+                : name === "motionBlur" ? value + "%" : (name === "sprintFov" ? "+" : "") + value + "°";
+        }
+        for (const name of switches) checkbox(name).checked = settings[name];
+        aa.value = settings.antiAliasing;
+        postControls.forEach(control => control.disabled = !settings.postProcessing);
     }
-    function update() {
-        settings = {
-            sensitivity: Number(sensitivity.value),
-            fov: Number(fov.value),
-            sound: sound.checked,
-            showStats: showStats.checked,
-        };
+    function updateSettings(next: Partial<Settings>) {
+        settings = { ...settings, ...next };
         renderSettings();
         onSettingsChange(settings);
     }
-    for (const input of [sensitivity, fov, sound, showStats]) input.addEventListener("input", update);
+    for (const name of ranges) {
+        const input = element<HTMLInputElement>(name);
+        const limits = settingLimits[name];
+        input.min = String(limits.min);
+        input.max = String(limits.max);
+        input.step = String(limits.step);
+        input.addEventListener("input", () => updateSettings({ [name]: input.valueAsNumber }));
+    }
+    for (const name of switches) {
+        const input = checkbox(name);
+        input.addEventListener("input", () => updateSettings({ [name]: input.checked }));
+    }
+    aa.addEventListener("change", () => updateSettings({ antiAliasing: aa.value as Settings["antiAliasing"] }));
     renderSettings();
 
     element<HTMLButtonElement>("reload").addEventListener("click", () => location.reload());
@@ -99,6 +103,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     });
 
     return {
+        updateSettings,
         // fraction: 0..1, or undefined when the size is unknown.
         showLoading(status: string, fraction?: number) {
             if (overlay.dataset.screen !== "loading") show("loading");

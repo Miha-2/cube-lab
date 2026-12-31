@@ -1,3 +1,4 @@
+import type { Settings } from "../Settings.ts";
 import type { Camera } from "../components/Camera.ts";
 import shaderCode from "../shaders/Bloom.wgsl?raw";
 
@@ -10,7 +11,7 @@ export class BloomRenderer {
     private readonly compositeFXAA: GPURenderPipeline;
     private readonly occlusion: GPURenderPipeline;
     private readonly viewBuffer: GPUBuffer;
-    private readonly viewData = new Float32Array(4);
+    private readonly viewData = new Float32Array(8);
     private readonly sampler: GPUSampler;
     private targets: ReturnType<BloomRenderer["createTargets"]>;
 
@@ -28,7 +29,7 @@ export class BloomRenderer {
         this.compositeFXAA = pipeline('compositeFXAA', canvasFormat);
         this.occlusion = pipeline('occlusion', 'r8unorm');
         this.viewBuffer = device.createBuffer({
-            size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+            size: this.viewData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
         });
         this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
         this.targets = this.createTargets(width, height);
@@ -90,11 +91,14 @@ export class BloomRenderer {
         this.targets = this.createTargets(width, height);
     }
 
-    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean, camera: Camera) {
+    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, settings: Readonly<Settings>, camera: Camera) {
         const projection = camera.perspectiveProjection;
         this.viewData[0] = 1 / projection[0];
         this.viewData[1] = 1 / projection[5];
-        this.viewData[2] = camera.sprint;
+        this.viewData[2] = camera.sprint * settings.motionBlur / 100;
+        this.viewData[3] = Number(settings.ssao);
+        this.viewData[4] = Number(settings.bloom);
+        this.viewData[5] = Number(settings.vignette);
         this.device.queue.writeBuffer(this.viewBuffer, 0, this.viewData);
         const draw = (pipeline: GPURenderPipeline, group: GPUBindGroup, view: GPUTextureView) => {
             const pass = encoder.beginRenderPass({
@@ -107,10 +111,12 @@ export class BloomRenderer {
             pass.end();
         };
         const targets = this.targets;
-        draw(this.occlusion, targets.aoGroup, targets.aoView);
-        draw(this.horizontal, targets.horizontalGroup, targets.horizontalView);
-        draw(this.vertical, targets.verticalGroup, targets.verticalView);
-        if (fxaa) draw(this.compositeFXAA, targets.fxaaGroup, canvas);
+        if (settings.ssao) draw(this.occlusion, targets.aoGroup, targets.aoView);
+        if (settings.bloom) {
+            draw(this.horizontal, targets.horizontalGroup, targets.horizontalView);
+            draw(this.vertical, targets.verticalGroup, targets.verticalView);
+        }
+        if (settings.antiAliasing === "FXAA") draw(this.compositeFXAA, targets.fxaaGroup, canvas);
         else draw(this.composite, targets.compositeGroup, canvas);
     }
 }

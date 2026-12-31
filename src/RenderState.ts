@@ -1,3 +1,4 @@
+import { defaultSettings, type Settings } from "./Settings.ts";
 import type { LitRenderer } from "./renderers/LitRenderer.ts";
 import { BloomRenderer } from "./renderers/BloomRenderer.ts";
 
@@ -24,8 +25,8 @@ export class RenderState {
 
     sceneDepthTexture: RenderTexture;
     readonly bloom: BloomRenderer;
-    postProcessing = true;
-    antiAliasing: "OFF" | "FXAA" | "MSAA" = "MSAA";
+    settings: Readonly<Settings> = defaultSettings;
+    readonly effects: GPUBuffer;
     private multisample?: { scene: RenderTexture; emission: RenderTexture; depth: RenderTexture };
     imageTextures: Map<ImageBitmap, RenderTexture> = new Map();
     // NOTE: Only a single default sampler is used!
@@ -40,6 +41,7 @@ export class RenderState {
     constructor(device: GPUDevice, canvas: HTMLCanvasElement) {
         this.device = device;
         this.canvas = canvas;
+        this.effects = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
         // Configure context
 
@@ -66,6 +68,15 @@ export class RenderState {
         });
     }
 
+    setEffects(settings: Settings) {
+        this.settings = settings;
+        const { shadows, fog, reflections, normalMapping, parallax, laserEffects } = settings;
+        // Match the Effects uniform in Lit.wgsl.
+        this.device.queue.writeBuffer(this.effects, 0, new Uint32Array(
+            [shadows, fog, reflections, normalMapping, parallax, laserEffects].map(Number)
+        ));
+    }
+
     private createAttachment(label: string, format: GPUTextureFormat, sampleCount: number): RenderTexture {
         const texture = this.device.createTexture({
             label, format, sampleCount,
@@ -85,7 +96,7 @@ export class RenderState {
 
     // Allocate the full-resolution 4x attachments only while MSAA is in use.
     getMultisampleTargets() {
-        if (!this.postProcessing || this.antiAliasing !== "MSAA") {
+        if (!this.settings.postProcessing || this.settings.antiAliasing !== "MSAA") {
             this.releaseMultisampleTargets();
             return;
         }

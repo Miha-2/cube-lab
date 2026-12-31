@@ -23,6 +23,7 @@ type Pipelines = { regular: GPURenderPipeline; panel: GPURenderPipeline; skinned
 // Renders textured objects with ambient and point lighting.
 export class LitRenderer {
     private readonly device: GPUDevice;
+    private readonly effects: GPUBuffer;
     private readonly cameraBuffer: GPUBuffer;
     private readonly camera: Entity;
     private readonly environmentSampler: GPUSampler;
@@ -61,6 +62,7 @@ export class LitRenderer {
         }
         this.device = renderState.device;
         this.camera = camera;
+        this.effects = renderState.effects;
         this.environmentSampler = this.device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
 
         // Bind Group Layouts
@@ -93,6 +95,8 @@ export class LitRenderer {
                 binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' }
             }, {
                 binding: 7, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' }
+            }, {
+                binding: 8, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' }
             }]
         });
 
@@ -346,7 +350,8 @@ export class LitRenderer {
                     { binding: 4, resource: this.roomBounds },
                     { binding: 5, resource: this.shadows.matrix },
                     { binding: 6, resource: this.shadows.depth },
-                    { binding: 7, resource: this.shadows.sampler }
+                    { binding: 7, resource: this.shadows.sampler },
+                    { binding: 8, resource: { buffer: this.effects } }
                 ]
             });
             this.frameLighting?.buffer.destroy();

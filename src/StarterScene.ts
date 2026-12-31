@@ -58,7 +58,10 @@ async function textureMetal(scene: Scene) {
             const i = (y * size + x) * 4;
             const nx = bevel(x), ny = bevel(y);
             const scale = 127 / Math.hypot(nx, ny, 1);
-            normals.set([128 + nx * scale, 128 + ny * scale, 128 + scale, 255], i);
+            // Pack tangent normal XY and tile height into RGB. Integrating the
+            // linear bevel slope gives a quadratic drop towards the grout.
+            const drop = Math.max(Math.abs(nx), Math.abs(ny)) / (5 * 0.095);
+            normals.set([128 + nx * scale, 128 + ny * scale, 255 * (1 - drop * drop), 255], i);
             const tile = 244 + 8 * grain() - 34 * Math.max(Math.abs(nx), Math.abs(ny));
             floorPixels.set([tile - 3, tile, tile + 3, 255], i);
             const satin = brush + 3 * grain();

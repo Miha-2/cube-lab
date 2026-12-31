@@ -2,8 +2,14 @@
 @group(0) @binding(1) var source: texture_2d<f32>;
 @group(0) @binding(2) var scene: texture_2d<f32>;
 
-// Inverse projection scales and intensity of the sprint effect.
-@group(0) @binding(3) var<uniform> view: vec4f;
+struct ViewSettings {
+    inverseScale: vec2f,
+    blurAmount: f32,
+    ssao: f32,
+    bloom: f32,
+    vignette: f32,
+}
+@group(0) @binding(3) var<uniform> view: ViewSettings;
 @group(0) @binding(4) var ambient: texture_2d<f32>;
 
 const bloomStrength = 0.28;
@@ -24,7 +30,7 @@ fn viewPoint(pixel: vec2i, dimensions: vec2i) -> vec3f {
     let p = clamp(pixel, vec2i(0), dimensions - 1);
     let uv = (vec2f(p) + 0.5) / vec2f(dimensions);
     let depth = textureLoad(scene, p, 0).a;
-    return vec3f((uv * 2.0 - 1.0) * view.xy, -1.0) * depth;
+    return vec3f((uv * 2.0 - 1.0) * view.inverseScale, -1.0) * depth;
 }
 
 // Pick the nearer neighbour on each axis to avoid spanning depth discontinuities.
@@ -43,7 +49,7 @@ fn occlusion(input: ScreenVertex) -> @location(0) f32 {
     let n = cross(dx, dy);
     let normal = n * inverseSqrt(max(1e-18, dot(n,n)));
     // Project a 45 cm sampling radius into pixels. Rotate the spiral between pixels.
-    let radius = clamp(0.45 * f32(size.y) / (-2.0 * center.z * view.y), 3.0, 76.0);
+    let radius = clamp(0.45 * f32(size.y) / (-2.0 * center.z * view.inverseScale.y), 3.0, 76.0);
     let angle = 6.283185 * fract(52.982 * fract(dot(input.position.xy, vec2f(0.06711, 0.00584))));
     var direction = vec2f(cos(angle), sin(angle));
     var sum = 0.0;
@@ -132,16 +138,20 @@ fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
 }
 
 fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
-    let glow = textureSampleLevel(source, linearSampler, input.uv, 0.0).rgb;
+    var glow = vec3f(0.0);
+    if (view.bloom > 0.0) { glow = textureSampleLevel(source, linearSampler, input.uv, 0.0).rgb; }
     let offset = input.uv - vec2f(0.5);
-    let halfTexel = 0.5 / vec2f(textureDimensions(ambient));
-    let ao = 0.25 * (textureSampleLevel(ambient, linearSampler, input.uv + halfTexel, 0.0).r
-        + textureSampleLevel(ambient, linearSampler, input.uv - halfTexel, 0.0).r
-        + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(halfTexel.x, -halfTexel.y), 0.0).r
-        + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(-halfTexel.x, halfTexel.y), 0.0).r);
+    var ao = 1.0;
+    if (view.ssao > 0.0) {
+        let halfTexel = 0.5 / vec2f(textureDimensions(ambient));
+        ao = 0.25 * (textureSampleLevel(ambient, linearSampler, input.uv + halfTexel, 0.0).r
+            + textureSampleLevel(ambient, linearSampler, input.uv - halfTexel, 0.0).r
+            + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(halfTexel.x, -halfTexel.y), 0.0).r
+            + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(-halfTexel.x, halfTexel.y), 0.0).r);
+    }
     var color = pixel.rgb;
     // Short radial streaks at the periphery, leaving the reticle and clues sharp.
-    let amount = view.z * smoothstep(0.018, 0.24, dot(offset, offset));
+    let amount = view.blurAmount * smoothstep(0.018, 0.24, dot(offset, offset));
     if (amount > 0.0) {
         let step = offset * amount * 0.006;
         var streak = vec3f(0.0);
@@ -157,6 +167,6 @@ fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
     // Tone map the combined light once, preserving RGB ratios.
     let peak = max(color.r, max(color.g, color.b));
     // Fade toward the corners after tone mapping, keeping the centre clear.
-    let vignette = 1.0 - vignetteStrength * smoothstep(0.08, 0.5, dot(offset, offset));
+    let vignette = 1.0 - view.vignette * vignetteStrength * smoothstep(0.08, 0.5, dot(offset, offset));
     return vec4f(color / (1.0 + peak) * vignette, 1.0);
 }
