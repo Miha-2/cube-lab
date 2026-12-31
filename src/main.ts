@@ -238,7 +238,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     });
     function finish() {
         state = "ended";
-        playSound("accept");
+        playSound("finish");
         setGameInputPaused(true);
         if (document.pointerLockElement) document.exitPointerLock();
         const previousBest = loadBestTime();

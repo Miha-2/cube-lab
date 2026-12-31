@@ -34,7 +34,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
             const signal = owner.getComponent(SignalState);
             if (signal) {
                 if (signal.source) throw Error(`Pressure plate ${signal.id} must be a signal source`);
-                if (active !== signal.active) playSound("switch");
+                if (active !== signal.active) playSound(active ? "press" : "release");
                 signal.active = active;
                 break;
             }
@@ -42,7 +42,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
     }
     // Resolve the changed signals before moving the door panels that follow them.
     if (held) weights.push(getWorldBoxBounds(held));
-    const laserMoved = updateLasers(scene, weights.slice(1));
+    const laserMoved = updateLasers(scene, weights.slice(1), dt);
     const fenceMoved = updatePuzzleSignals(scene, player, weights, dt);
     updateSlidingDoors(scene, dt, fenceMoved || laserMoved);
 }

@@ -20,8 +20,14 @@ type Laser = {
     length: number;
     scale: number;
     visible: number;
+    contact: vec3;
+    hitTime: number;
 };
 const lasers = new WeakMap<Scene, Laser[]>();
+
+export function getLaserBeams(scene: Scene): readonly Laser[] {
+    return lasers.get(scene) ?? [];
+}
 
 export function initializeLasers(scene: Scene, map: GlTF) {
     const beams: Laser[] = [];
@@ -40,12 +46,13 @@ export function initializeLasers(scene: Scene, map: GlTF) {
         const length = Math.max(size[0], size[2]);
         beam.addComponent(new LaserBeam(length / (2 * transform.scale[0])));
         const start = vec3.scaleAndAdd(vec3.create(), center, direction, -length / 2);
-        beams.push({ transform, signal, center, direction, start, length, scale: transform.scale[0], visible: length });
+        beams.push({ transform, signal, center, direction, start, length, scale: transform.scale[0], visible: length,
+            contact: vec3.create(), hitTime: 0 });
     }
     lasers.set(scene, beams);
 }
 
-export function updateLasers(scene: Scene, cubes: BoxBounds[]) {
+export function updateLasers(scene: Scene, cubes: BoxBounds[], dt: number) {
     let changed = false;
     for (const beam of lasers.get(scene) ?? []) {
         const { transform, signal, center, direction, start, length, scale } = beam;
@@ -58,8 +65,11 @@ export function updateLasers(scene: Scene, cubes: BoxBounds[]) {
             }
             visible = getBoxHitDistance(start, direction, cube, visible) ?? visible;
         }
-        if (signal.active !== (visible < length)) playSound("switch");
-        signal.active = visible < length;
+        const blocked = visible < length;
+        if (signal.active !== blocked) playSound(blocked ? "interrupt" : "restore");
+        beam.hitTime = blocked && signal.active ? beam.hitTime + dt : 0;
+        signal.active = blocked;
+        if (blocked) vec3.scaleAndAdd(beam.contact, start, direction, visible);
         if (visible === beam.visible) continue;
         beam.visible = visible;
         transform.scale = [scale * visible / length, transform.scale[1], transform.scale[2]];

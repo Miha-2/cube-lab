@@ -75,7 +75,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             display();
         } else if (/^[0-9]$/.test(key)) {
             if (digits[part].length === width) digits[part] = "";
-            playSound("key");
+            playSound("key", Number(key));
             digits[part] += key;
             if (digits[part].length === width) {
                 const next = digits.findIndex(value => value.length < width);

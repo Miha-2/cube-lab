@@ -61,6 +61,8 @@ const powerCube = power.getEntityByName('R04_Cube_01');
 const meshTransform = powerCube.getComponent(Transform);
 assert.deepEqual(power.entities.filter(e => e.name?.endsWith('_LaserBeam')).map(e => e.name).sort(),
     ['R03_LaserBeam', 'R04_LaserBeam', 'R07_LaserBeam', 'R08_LaserBeam']);
+const { getLaserBeams } = await import('../dist/systems/LaserSystem.js');
+const contact = name => getLaserBeams(power).find(laser => laser.signal.id === name);
 const beam = power.getEntityByName('R04_LaserBeam');
 const full = getMeshBounds(beam);
 const carried = powerCube.getComponent(Carryable);
@@ -73,10 +75,13 @@ updatePressurePlates(power, away, .016);
 assert(beam.getComponent(SignalState).active);
 assert.equal(getCubeImpacts(power).size, 0);
 const blocked = getMeshBounds(beam);
+assert.equal(contact(beam.name).hitTime, 0);
+assert(Math.abs(contact(beam.name).contact[0] - blocked.max[0]) < .001);
 assert(Math.abs(blocked.min[0] - full.min[0]) < .001, 'Emitter stays fixed');
 assert(Math.abs(blocked.max[0] - (carried.collider.location[0] - .5)) < .001, 'Beam ends at cube');
 updateCubeCarry(power, view, away, true, .6);
 updatePressurePlates(power, away, .6);
+assert.equal(contact(beam.name).hitTime, .6);
 assert(beam.getComponent(SignalState).active, 'Dropped cube keeps the beam blocked');
 
 const falling = power.getEntityByName('R03_Cube_01');
@@ -91,6 +96,7 @@ assert(fallingMesh.location[1] > 1.5, 'Cube clears the rotated beam');
 updateCubeCarry(power, view, away, false, .6);
 updatePressurePlates(power, away, .6);
 assert(rotated.getComponent(SignalState).active);
+assert(Math.abs(contact(rotated.name).contact[2] + 11.77) < .001);
 assert(Math.abs(getMeshBounds(rotated).min[2] + 11.77) < .001, 'Rotated beam stops on the emitter side');
 fallingMesh.location = [-2.6, .5, -11.35];
 updatePressurePlates(power, away, .016);
@@ -98,6 +104,7 @@ assert(rotated.getComponent(SignalState).active, 'Cube touching the emitter stil
 fallingMesh.location = [-1, .5, -12.27];
 updatePressurePlates(power, away, .016);
 assert(!rotated.getComponent(SignalState).active);
+assert.equal(contact(rotated.name).hitTime, 0);
 assert.deepEqual(getMeshBounds(rotated), before);
 
 const plain = new GLTFParser();

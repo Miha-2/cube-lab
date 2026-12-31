@@ -67,7 +67,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
     }
     if (selected && interact) {
         setSignalActive(scene, selected.id, !selected.active);
-        playSound("switch");
+        playSound(selected.active ? "leverOn" : "leverOff");
     }
     for (const entity of scene.getEntitiesByComponent(Lever)) {
         const signal = entity.parent?.getComponent(SignalState);

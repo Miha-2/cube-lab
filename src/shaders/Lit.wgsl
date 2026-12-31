@@ -17,6 +17,15 @@ fn impactVertex(@location(0) hit: vec4f, @builtin(vertex_index) vertexId: u32) -
     let corners = array(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1),
                         vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
     let uv = corners[vertexId % 6u];
+    let center = camera.view * vec4f(hit.xyz, 1.0);
+    if (hit.w < 0.0) {
+        let glow = hit.w < -1.0;
+        let fade = clamp(-hit.w, 0.0, 1.0);
+        let radius = select(0.019 * fade, 0.078, glow);
+        let color = select(vec3f(5.0, 1.8, 0.36) * fade, vec3f(3.0, 0.32, 0.055), glow);
+        let clip = camera.projection * (center + vec4f(uv * radius, 0.0, 0.0));
+        return ImpactVertex(clip, uv, color);
+    }
     let spark = f32(vertexId / 6u);
     let age = hit.w;
     let fade = 1.0 - age;
@@ -34,7 +43,6 @@ fn impactVertex(@location(0) hit: vec4f, @builtin(vertex_index) vertexId: u32) -
         light = vec3f(1.0, 0.06 + 0.35 * fade, 0.035) * (2.2 * fade);
     }
 
-    let center = camera.view * vec4f(hit.xyz, 1.0);
     return ImpactVertex(camera.projection * (center + vec4f(offset, 0.0, 0.0)), uv, light);
 }
 

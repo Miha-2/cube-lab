@@ -1,14 +1,22 @@
-// Short synthesized effects. Frequencies sweep from start to end in seconds.
+// Each layer sweeps from start to end Hz. Noise uses a moving band-pass filter.
+type Layer = [OscillatorType | "noise", number, number, number, number, number?];
 const effects = {
-    pickup: [230, 540, 0.13],
-    drop: [160, 52, 0.15],
-    switch: [360, 105, 0.08],
-    dash: [330, 45, 0.18],
-    key: [750, 700, 0.045],
-    accept: [480, 960, 0.24],
-    reject: [180, 90, 0.25],
-} as const;
+    pickup: [["sine", 220, 520, .14, .09], ["triangle", 440, 1040, .09, .025]],
+    drop: [["sine", 135, 44, .16, .15], ["noise", 700, 160, .09, .22]],
+    leverOn: [["noise", 1200, 3600, .065, .18], ["triangle", 340, 140, .065, .08, .055]],
+    leverOff: [["triangle", 210, 80, .09, .09], ["noise", 1900, 600, .07, .19, .045]],
+    press: [["noise", 510, 120, .15, .26], ["sine", 125, 53, .18, .16]],
+    release: [["noise", 400, 1800, .12, .14], ["triangle", 135, 245, .08, .04]],
+    interrupt: [["noise", 5800, 1600, .13, .15], ["sine", 1400, 190, .16, .065]],
+    restore: [["sine", 310, 1120, .18, .065], ["noise", 1100, 4500, .09, .06]],
+    dash: [["noise", 450, 2100, .09, .18], ["noise", 2100, 260, .17, .15, .06]],
+    key: [["sine", 740, 710, .05, .06]],
+    accept: [["sine", 510, 910, .18, .08]],
+    reject: [["triangle", 170, 95, .25, .085], ["triangle", 175, 102, .25, .055]],
+    finish: [["sine", 290, 880, .52, .085], ["sine", 580, 1760, .46, .035, .08]],
+} satisfies Record<string, Layer[]>;
 
+let noise: AudioBuffer | undefined;
 let context: AudioContext | undefined;
 let enabled = false;
 
@@ -24,19 +32,42 @@ export function enableSound(on: boolean) {
     }
 }
 
-export function playSound(effect: keyof typeof effects) {
+export function playSound(effect: keyof typeof effects, digit = 0) {
     if (!enabled || context?.state !== "running") return;
-    const [start, end, duration] = effects[effect];
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
     const now = context.currentTime;
-    oscillator.type = effect === "key" || effect === "accept" ? "sine" : "triangle";
-    oscillator.frequency.setValueAtTime(start, now);
-    oscillator.frequency.exponentialRampToValueAtTime(end, now + duration);
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.09, now + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration);
+    const pitch = effect === "key" ? 0.85 + digit * 0.04 : 1;
+    for (const [type, start, end, duration, volume, delay = 0] of effects[effect]) {
+        const gain = context.createGain();
+        const time = now + delay;
+        let frequency: AudioParam;
+        let source: AudioScheduledSourceNode;
+        if (type === "noise") {
+            if (!noise) {
+                noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.25), context.sampleRate);
+                const samples = noise.getChannelData(0);
+                for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1;
+            }
+            const hiss = context.createBufferSource();
+            hiss.buffer = noise;
+            const filter = context.createBiquadFilter();
+            filter.type = "bandpass";
+            hiss.connect(filter).connect(gain);
+            source = hiss;
+            frequency = filter.frequency;
+        } else {
+            const oscillator = context.createOscillator();
+            oscillator.type = type;
+            oscillator.connect(gain);
+            source = oscillator;
+            frequency = oscillator.frequency;
+        }
+        frequency.setValueAtTime(start * pitch, time);
+        frequency.exponentialRampToValueAtTime(end * pitch, time + duration);
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(volume, time + .005);
+        gain.gain.exponentialRampToValueAtTime(.0001, time + duration);
+        gain.connect(context.destination);
+        source.start(time);
+        source.stop(time + duration);
+    }
 }

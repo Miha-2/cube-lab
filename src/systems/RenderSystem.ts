@@ -13,6 +13,7 @@ export function render(state: RenderState, scene: Scene) {
 
     const commandEncoder = state.device.createCommandEncoder();
 
+    state.litRenderer?.sparks.update(commandEncoder, scene);
     const colors: GPURenderPassColorAttachment[] = [{
         view: msaa?.scene.view ?? (postProcessing ? state.bloom.sceneView : canvas),
         resolveTarget: msaa && state.bloom.sceneView,

@@ -1,3 +1,4 @@
+import { LaserSparks } from "./LaserSparks.ts";
 import { Carryable } from "../components/Carryable.ts";
 import { getCubeImpacts } from "../systems/CubeCarrySystem.ts";
 import { Camera } from "../components/Camera.ts";
@@ -31,6 +32,7 @@ export class LitRenderer {
     private readonly hdr: Pipelines;
     private readonly msaa: Pipelines;
     private readonly direct: Pipelines;
+    readonly sparks: LaserSparks;
     private readonly impactBuffer: GPUBuffer;
     private readonly impactData: Float32Array<ArrayBuffer>;
 
@@ -196,6 +198,7 @@ export class LitRenderer {
             ]
         };
         // One position and animation progress per cube. Reuse the buffer across hits.
+        this.sparks = new LaserSparks(this.device, scene);
         this.impactData = new Float32Array(4 * Math.max(1, scene.getEntitiesByComponent(Carryable).length));
         this.impactBuffer = this.device.createBuffer({
             size: this.impactData.byteLength,
@@ -420,6 +423,12 @@ export class LitRenderer {
             }
         }
 
+        if (this.sparks.count) {
+            pass.setPipeline(pipelines.impact);
+            pass.setBindGroup(0, frame);
+            pass.setVertexBuffer(0, this.sparks.particles);
+            pass.draw(6, this.sparks.count);
+        }
         const impacts = getCubeImpacts(scene);
         if (!impacts?.size) return;
         let offset = 0;
