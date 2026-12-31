@@ -20,15 +20,15 @@ type Keypad = {
 };
 
 type Hub = {
-    lobby: BoxBounds;
-    entered: boolean;
-    sideDoors: SignalState[];
+    sideDoors: { door: SignalState; position: vec3 }[];
     central: Keypad;
     storage: Keypad;
     target?: Keypad;
     plateB: SignalState;
     clueB: Transform;
-    powerPlate: SignalState;
+    firstLaser: SignalState;
+    firstDoor: SignalState;
+    secondLaser: SignalState;
     secondPlate: SignalState;
     lever: SignalState;
     generatorDoor: SignalState;
@@ -102,14 +102,11 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const clueB = clue?.getComponent(Transform);
     if (!clue || !clueB) throw Error("Missing Storage B digit.");
 
-    // The main ceiling spans the lobby and excludes its entrance corridor.
-    const ceiling = getWorldBoxBounds(mapCollider(scene, "COL_R02_Ceiling"));
-    const lobby: BoxBounds = {
-        min: [ceiling.min[0], 0, ceiling.min[2]],
-        max: [ceiling.max[0], ceiling.min[1], ceiling.max[2]]
-    };
-    const sideDoors = [signal("R02_PowerDoor"), signal("R02_StorageDoor")].filter(door => !door.source);
-    for (const door of sideDoors) door.active = false;
+    const sideDoors = ["R02_PowerDoor", "R02_StorageDoor"].map(name => {
+        const door = signal(name);
+        door.active = false;
+        return { door, position: scene.getEntityByName(name)!.getComponent(Transform)!.location };
+    });
     // From the entrance, the exported -35° pose points right (B). Switching on selects left (A).
     const selector = signal("R06_FreestandingLever");
     selector.active = false;
@@ -122,12 +119,6 @@ export function initializeHub(scene: Scene, map: GlTF) {
         }
     }
 
-    const powerPlate = signal("R03_PressurePlate");
-    const firstDoor = signal("R03_D1");
-    if (!firstDoor.source) firstDoor.source = powerPlate.id;
-    const lever = scene.getEntitiesByComponent(SignalState)
-        .find(entity => /^R04_.*Lever$/.test(entity.name ?? ""))?.getComponent(SignalState);
-    if (!lever) throw Error("Missing generator room lever.");
     const fence = scene.getEntityByName("R07_FenceGate")?.getComponent(Transform);
     if (!fence) throw Error("Missing Central Hub gate.");
     signal("R07_SideRoomDoor").source = signal("R07_LaserBeam").id;
@@ -135,17 +126,17 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const combination = exitCombination(map, String(extras(exit.id)?.symbol_order));
     const code = power + storageOutput;
     hubs.set(scene, {
-        lobby,
-        entered: false,
         sideDoors,
         central: createKeypad(scene, terminal, code, "hub", createHubDisplay(scene, code)),
         storage: createKeypad(scene, signal("R06_TwoDigitKeypad"), input, "storage",
             createStorageDisplay(scene, clue, input, storageOutput)),
         plateB: signal("R06_StorageBPlate"),
         clueB,
-        powerPlate,
+        firstLaser: signal("R03_LaserBeam"),
+        firstDoor: signal("R03_D1"),
+        secondLaser: signal("R04_LaserBeam"),
         secondPlate: signal("R04_PressurePlate"),
-        lever,
+        lever: signal("R04_FreestandingLever"),
         generatorDoor: signal("R04_ExitDoor"),
         fence,
         fenceBounds: getWorldBoxBounds(mapCollider(scene, "COL_R07_FenceGate")),
@@ -176,23 +167,15 @@ function updateCentralRoom(hub: Hub, bodies: BoxBounds[], dt: number) {
 export function updatePuzzleSignals(scene: Scene, player: BoxBounds, bodies: BoxBounds[], dt: number) {
     const hub = hubs.get(scene);
     if (!hub) return false;
-    if (!hub.entered) {
-        const center = vec3.lerp(vec3.create(), player.min, player.max, 0.5);
-        const { min, max } = hub.lobby;
-        if (center[0] >= min[0] && center[0] <= max[0] &&
-            center[1] >= min[1] && center[1] <= max[1] &&
-            center[2] >= min[2] && center[2] <= max[2]) {
-            hub.entered = true;
-            for (const door of hub.sideDoors) door.active = true;
-        }
+    const center = vec3.lerp(vec3.create(), player.min, player.max, 0.5);
+    for (const { door, position } of hub.sideDoors) {
+        door.active = Math.hypot(center[0] - position[0], center[2] - position[2]) <= 3;
     }
     if (Boolean(hub.clueB.scale[0]) !== hub.plateB.active) {
         hub.clueB.scale = hub.plateB.active ? [1, 1, 1] : [0, 0, 0];
     }
-    // The first plate powers the second room's circuit.
-    if (!hub.generatorDoor.source) {
-        hub.generatorDoor.active = hub.powerPlate.active && hub.secondPlate.active && hub.lever.active;
-    }
+    hub.firstDoor.active = hub.firstLaser.active || hub.lever.active;
+    hub.generatorDoor.active = hub.secondPlate.active && hub.secondLaser.active;
     return updateCentralRoom(hub, bodies, dt);
 }
 

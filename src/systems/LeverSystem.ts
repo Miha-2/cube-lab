@@ -22,6 +22,8 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
     for (const entity of scene.getEntitiesByComponent(Lever)) {
         const signal = entity.parent?.getComponent(SignalState);
         if (!signal || signal.source) continue;
+        // The Power bypass locks on permanently once used.
+        if (signal.id === "R04_FreestandingLever" && signal.active) continue;
         const lever = entity.getComponent(Lever)!;
         const handle = entity.getComponent(Transform)!;
         lever.offRotation ??= quat.clone(handle.rotation);
@@ -47,7 +49,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
         // glTF converts this asset's Blender Y hinge to local Z (-35° to +35°).
         handle.rotation = quat.rotateZ(quat.create(), lever.offRotation, signal.active ? 70 * Math.PI / 180 : 0);
     }
-    if (!selected) return;
+    if (!selected || (selected.id === "R04_FreestandingLever" && selected.active)) return;
     if (selected.id === "R06_FreestandingLever") return selected.active ? "leverRight" : "leverLeft";
     return selected.active ? "leverOff" : "leverOn";
 }

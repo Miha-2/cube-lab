@@ -87,10 +87,6 @@ export function connectRoomWiring(map: GlTF) {
         segment("R09_PlateWall", exitPlate, wall, [kx - 0.01, 0.8, inputZ], [0, 0, Math.SQRT1_2, Math.SQRT1_2], [0.53, 1, 1]);
     }
 
-    // Keep one cube for the fence and make the laser room the source of the crossing cube.
-    const spareCube = roots.findIndex(index => nodes[index].name === "R07_Cube_02");
-    if (spareCube >= 0) roots.splice(spareCube, 1);
-
     // Trace both Central Hub circuits on the floor using the existing signal lights.
     const hubPlate = find("R07_PressurePlate");
     const fence = find("R07_FenceGate");
@@ -129,26 +125,11 @@ export function connectRoomWiring(map: GlTF) {
         floor.scale[0] = endZ - z - elbow;
     }
 
-    // The exported Power cable ends at the second plate. Reuse its meshes for the two outputs.
-    const plate = find("R04_PressurePlate");
-    const lever = find("R04_FreestandingLever");
     const door = find("R04_ExitDoor");
-    if (!plate?.translation || !lever?.translation || !door?.translation) return;
-
-    for (const index of door.children ?? []) {
+    for (const index of door?.children ?? []) {
         const light = nodes[index];
         if (light.name?.includes("__Door_Indicator_")) {
             light.extras = { ...light.extras, state_indicator: "red" };
         }
     }
-
-    const [plateX] = plate.translation;
-    const [leverX, , leverZ] = lever.translation;
-    const [doorX, , doorZ] = door.translation;
-    // Align the elbow with the near door light and tuck the ends under the device bases.
-    const endZ = doorZ + 1.2;
-    cable("R04_PlateToLever", plate, "x", (plateX + leverX) / 2, leverZ, plateX - leverX);
-    cable("R04_LeverToDoor", door, "z", leverX, (leverZ + endZ + elbow) / 2, leverZ - endZ - elbow);
-    cable("R04_DoorTurn", door, "corner", leverX, endZ, 2 * elbow);
-    cable("R04_DoorLead", door, "x", (leverX - elbow + doorX) / 2, endZ, leverX - elbow - doorX);
 }
