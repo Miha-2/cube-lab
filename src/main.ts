@@ -111,16 +111,30 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     initializeCameraControls(canvas);
     // Escape may not grant the user activation needed to lock the mouse again.
     // Stay in gameplay until capture succeeds or the player explicitly pauses.
-    let returningFromKeypad = false;
+    let keypadReturn: "escapeHeld" | "capturing" | undefined;
     function recaptureMouse() {
-        returningFromKeypad = true;
+        keypadReturn = "capturing";
         try {
             canvas.requestPointerLock()?.catch(() => canvas.focus());
         } catch {
             canvas.focus();
         }
     }
-    const keypad = createKeypadDialog(scene, canvas, recaptureMouse);
+    const keypad = createKeypadDialog(scene, canvas, escapeHeld => {
+        // The browser can release pointer lock for the same Escape that closed
+        // the dialog. Let that press finish before requesting the mouse again.
+        if (escapeHeld) keypadReturn = "escapeHeld";
+        else recaptureMouse();
+    });
+    window.addEventListener("keyup", event => {
+        if (keypadReturn !== "escapeHeld" || event.key !== "Escape") return;
+        keypadReturn = undefined;
+        if (state === "playing" && !keypad.isOpen) recaptureMouse();
+    });
+    window.addEventListener("blur", () => {
+        // A tab switch can swallow the matching keyup.
+        if (keypadReturn === "escapeHeld") keypadReturn = "capturing";
+    });
 
     const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
     const camera = cameraEntity?.getComponent(Camera);
@@ -188,13 +202,13 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     applySettings();
 
     window.addEventListener("keydown", event => {
-        if (state !== "playing" || keypad.isOpen) return;
+        if (state !== "playing" || keypad.isOpen || keypadReturn === "escapeHeld") return;
         if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.code === "Escape") {
             pause();
             return;
         }
-        if (returningFromKeypad && /^(Key[WASD]|Space)$/.test(event.code)) {
+        if (keypadReturn === "capturing" && /^(Key[WASD]|Space)$/.test(event.code)) {
             recaptureMouse();
         }
         if (event.code === "KeyP") {
@@ -224,7 +238,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
 
     function showMenu(mode: "start" | "pause") {
         if (state === "error") return;
-        returningFromKeypad = false;
+        keypadReturn = undefined;
         state = "menu";
         camera!.zoom = 1;
         camera!.sprint = 0;
@@ -239,8 +253,9 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     }
 
     document.addEventListener("pointerlockchange", () => {
-        if (document.pointerLockElement === canvas) returningFromKeypad = false;
-        else if (!returningFromKeypad) pause();
+        if (keypadReturn === "escapeHeld") return;
+        if (document.pointerLockElement === canvas) keypadReturn = undefined;
+        else if (!keypadReturn) pause();
         if (document.pointerLockElement === canvas && state === "menu") {
             state = "playing";
             lastTime = undefined;

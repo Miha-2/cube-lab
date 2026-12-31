@@ -3,7 +3,7 @@ import type { Scene } from "./Scene.ts";
 import { setGameInputPaused } from "./systems/GameSystem.ts";
 import { getKeypadInteractionTarget, submitKeypadCode } from "./systems/HubSystem.ts";
 
-export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onClose: () => void) {
+export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onClose: (escapeHeld: boolean) => void) {
     const dialog = document.querySelector<HTMLDialogElement>("#keypad")!;
     const title = dialog.querySelector<HTMLElement>("#keypad-title")!;
     const labels = dialog.querySelectorAll<HTMLElement>(".keypad-digits small");
@@ -35,10 +35,11 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onCl
         dialog.classList.toggle("invalid", !!message);
     }
 
-    function close() {
+    function close(escapeHeld = false) {
+        if (!dialog.open) return;
         dialog.close();
         setGameInputPaused(false);
-        onClose();
+        onClose(escapeHeld);
     }
 
     function input(key: string) {
@@ -99,7 +100,8 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onCl
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
-        input(key === "Backspace" ? "erase" : key === "Enter" ? "confirm" : key === "Escape" ? "cancel" : key);
+        if (key === "Escape") close(true);
+        else input(key === "Backspace" ? "erase" : key === "Enter" ? "confirm" : key);
     });
 
     return {

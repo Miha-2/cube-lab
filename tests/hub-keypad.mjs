@@ -225,8 +225,8 @@ const dialog = {
     close() { this.open = false; }
 };
 globalThis.document = { querySelector: () => dialog };
-let returnsToGame = 0;
-const keypad = createKeypadDialog(scene, {}, () => returnsToGame++);
+const keypadClosures = [];
+const keypad = createKeypadDialog(scene, {}, held => keypadClosures.push(held));
 const press = key => handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
 keypad.open();
 handlers.click({ target: { closest: () => ({ dataset: { key: 'part1' } }) } });
@@ -238,7 +238,8 @@ press('6');
 let consumed = false;
 handlers.keydown({ key: 'Escape', preventDefault() {}, stopPropagation() { consumed = true; } });
 assert(consumed && !keypad.isOpen, 'Escape closes the keypad without reaching the pause shortcut');
-assert.equal(returnsToGame, 1);
+handlers.cancel({ preventDefault() {} });
+assert.deepEqual(keypadClosures, [true], 'Escape defers mouse capture and a duplicate cancel cannot close twice');
 keypad.open();
 assert.equal(slots[1].textContent, '36', 'Storage can be filled first');
 press('7');
