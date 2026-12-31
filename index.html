@@ -89,77 +89,90 @@
         inset: 0;
         z-index: 10;
         display: grid;
-        place-items: center;
-        padding: 24px;
-        background: radial-gradient(circle at 50% 35%, #12283580, #050b10e8 70%);
-        color: #eefaff;
-        font: 500 15px/1.45 system-ui, sans-serif;
+        place-items: safe center;
+        padding: 18px;
         overflow: auto;
+        background: #070b1099;
+        backdrop-filter: blur(7px);
       }
-      #overlay:has(#play:disabled) { background: #0b141c; }
-      .panel button:disabled { opacity: .5; cursor: wait; }
       #overlay[hidden] { display: none; }
-      .panel {
-        box-sizing: border-box;
-        width: min(460px, 100%);
-        padding: 28px 30px 26px;
-        border: 1px solid #2f4b5c;
-        border-top: 3px solid #65ebff;
-        border-radius: 14px;
-        background: #0f1b25f2;
-        box-shadow: 0 20px 80px #000a;
+      #overlay:is([data-screen=loading], [data-screen=error]) { background: #0c1116; }
+      .brand-mark { position: absolute; }
+      .panel { width: min(440px, 100%); }
+      .panel header { display: flex; align-items: center; gap: 12px; }
+      .panel header svg { color: #98e9ed; flex: none; }
+      .panel h1 { font-size: 26px; letter-spacing: -.04em; font-weight: 620; margin: 0; }
+      .panel h2 {
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: #a4b2bf;
+        margin: 22px 0 12px;
       }
-      .panel[hidden] { display: none; }
-      .panel h1 {
-        margin: 0;
-        font-size: clamp(30px, 5vw, 42px);
-        letter-spacing: 0.12em;
-        color: #8eebff;
-        text-shadow: 0 0 18px #3fd6ff66;
-      }
-      .panel h1 + p { margin: 4px 0 20px; color: #9fb8c6; }
-      .panel h2 { margin: 22px 0 8px; font-size: 13px; letter-spacing: 0.14em; color: #ffbd52; text-transform: uppercase; }
-      .panel button {
-        padding: 10px 18px;
-        border: 1px solid #3c5264;
-        border-radius: 8px;
-        background: #1d3040;
-        color: inherit;
-        font: 600 15px system-ui, sans-serif;
-        cursor: pointer;
-      }
-      .panel button.primary { background: #75e8fa; border-color: #75e8fa; color: #0c202a; }
-      .panel button:hover { filter: brightness(1.15); }
-      .panel button:focus-visible, .panel input:focus-visible { outline: 2px solid white; outline-offset: 2px; }
-      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-      .controls { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; }
-      .controls dt { white-space: nowrap; }
-      .controls dd { margin: 0; color: #b7cbd7; }
-      .panel kbd {
-        display: inline-block;
-        min-width: 1.2em;
-        padding: 0 5px;
-        border: 1px solid #5d7a8c;
-        border-bottom-width: 2px;
-        border-radius: 4px;
-        font: 600 12px/1.6 system-ui, sans-serif;
+      .panel p { color: #b6c4ce; margin: 10px 0 0; font-size: 14px; line-height: 1.55; }
+      .panel .actions { display: flex; gap: 10px; margin-top: 24px; }
+      .panel .actions button { flex: 1; min-height: 46px; padding: 8px; font-weight: 600; }
+      .controls { display: grid; grid-auto-flow: dense; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; align-items: center; }
+      .controls dt { grid-column: 2; justify-self: end; display: flex; gap: 4px; }
+      .controls dd { grid-column: 1; margin: 0; }
+      .controls kbd {
+        font: 550 12px/22px system-ui, sans-serif;
+        padding: 0 6px;
+        min-width: 11px;
         text-align: center;
+        background: #2a3138;
+        color: #dce5eb;
+        border: 1px solid #444e56;
+        border-radius: 6px;
+        box-shadow: 0 2px 0 #101519;
       }
-      .settings { display: grid; gap: 10px; }
-      .settings label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
-      .settings input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #65ebff; }
-      .settings output { color: #8eebff; font-variant-numeric: tabular-nums; }
-      .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: #65ebff; }
-      .stat { margin: 6px 0 0; font-size: 18px; }
-      .stat strong { color: #8eebff; font-variant-numeric: tabular-nums; }
-      .record { color: #6dff8a; font-weight: 700; }
+      .settings { display: grid; gap: 14px; font-size: 14px; }
+      .settings label { display: grid; grid-template-columns: 1fr 30% 52px; align-items: center; column-gap: 8px; }
+      .settings output { grid-column: 3; grid-row: 1; text-align: right; color: #98e9ed; font-variant-numeric: tabular-nums; }
+      .settings input { cursor: pointer; margin: 0; accent-color: #98e9ed; }
+      .settings input[type=range] { height: 20px; appearance: none; background: transparent; grid-column: 2; grid-row: 1; width: 100%; }
+      .settings input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #495660; border-radius: 2px; }
+      .settings input[type=range]::-webkit-slider-thumb { margin-top: -6px; }
+      .settings input[type=checkbox] {
+        appearance: none;
+        grid-column: 3;
+        justify-self: end;
+        width: 36px;
+        height: 21px;
+        border-radius: 12px;
+        background: #46505a;
+      }
+      .settings input[type=checkbox]::before { content: ""; display: block; width: 15px; height: 15px; margin: 3px; border-radius: 50%; background: white; }
+      .settings input:checked { background: #98e9ed; }
+      .settings input:checked::before { transform: translateX(15px); background: #14252b; }
+      .panel .stat, #menu-time { font-variant-numeric: tabular-nums; }
+      #menu-time { margin-left: auto; color: #98e9ed; }
+      .panel .stat:has(#ending-time) { margin-top: 22px; background: #101519; border: 1px solid #343e45; border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
+      #ending-time { color: #98e9ed; font-size: 30px; font-weight: 550; }
+      .panel .record { color: #98e9ed; }
+      .progress { height: 5px; border-radius: 6px; margin-top: 20px; overflow: hidden; background: #101519; }
+      .progress div { height: 100%; background: #98e9ed; border-radius: inherit; }
+      .progress.indeterminate div { width: 34%; }
+      @media (prefers-reduced-motion: no-preference) {
+        .progress.indeterminate div { animation: loading 1s ease-in-out infinite alternate; }
+        @keyframes loading { to { margin-left: 66%; } }
+      }
+      #error-panel svg { color: #ffa49a; }
+      #error-details:not(:empty) { padding: 12px; margin-top: 12px; border-radius: 8px; background: #101519; overflow-wrap: anywhere; color: #b6c4ce; font: 12px/1.5 monospace; }
+      @media (max-width: 440px) {
+        #overlay { padding: 10px; }
+        .settings label { grid-template-columns: 1fr auto; row-gap: 6px; }
+        .settings input[type=range] { grid-row: 2; grid-column: 1 / -1; }
+        .settings output, .settings input[type=checkbox] { grid-column: 2; }
+      }
       body:has(#overlay:not([hidden])) .crosshair,
       body:has(#overlay:not([hidden])) #interaction-hint,
       body:has(#overlay:not([hidden])) #render-stats { visibility: hidden; }
       #render-stats[hidden] { display: none; }
-      #keypad {
+      #keypad { width: min(374px, calc(100vw - 24px)); }
+      .panel, #keypad {
         box-sizing: border-box;
-        width: min(374px, calc(100vw - 24px));
         padding: clamp(16px, 3vh, 26px);
         border: 1px solid #485058;
         border-radius: 20px;
@@ -180,7 +193,7 @@
       }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
       #keypad h2 { font-size: 19px; font-weight: 580; letter-spacing: -.025em; margin: 0; outline: none; }
-      #keypad button {
+      .panel button, #keypad button {
         border: 1px solid transparent;
         border-radius: 10px;
         background: #2a3138;
@@ -218,11 +231,11 @@
         box-shadow: inset 0 1px #ffffff10, 0 2px 2px #0003;
       }
       #keypad button[data-key=erase] { color: #c1cbd2; background: #20272e; }
-      #keypad button[data-key=confirm] { background: #98e9ed; color: #0c202a; font-size: 15px; font-weight: 650; }
+      .panel button.primary, #keypad button[data-key=confirm] { background: #98e9ed; color: #0c202a; font-size: 15px; font-weight: 650; }
       #keypad button:disabled { opacity: .48; cursor: default; }
-      #keypad button:enabled:hover { filter: brightness(1.2); }
-      #keypad button:enabled:active { transform: translateY(1px); filter: brightness(.9); }
-      #keypad button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+      .panel button:enabled:hover, #keypad button:enabled:hover { filter: brightness(1.2); }
+      .panel button:enabled:active, #keypad button:enabled:active { transform: translateY(1px); filter: brightness(.9); }
+      .panel button:focus-visible, #keypad button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
       body:has(#keypad[open]) .crosshair { visibility: hidden; }
     </style>
   </head>
@@ -236,18 +249,30 @@
     <div id="interaction-hint" class="interaction-hint" hidden>
       <kbd>E</kbd> <span id="interaction-action">Poberi</span>
     </div>
-    <div id="overlay">
-      <section id="menu-panel" class="panel" aria-labelledby="menu-title">
-        <h1 id="menu-title">CUBE LAB</h1>
-        <p id="menu-subtitle">Ujet si v laboratoriju. Reši uganke s kockami, ročicami in kodami ter poišči izhod.</p>
+    <div id="overlay" data-screen="loading">
+      <svg class="brand-mark" aria-hidden="true" width="0" height="0">
+        <symbol id="cube" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M16 2 29 9.5V23L16 30 3 23V9.5Z M3 9.5 16 17 29 9.5 M16 17V30"/>
+          <path d="M16 6.6 23.4 10.6 16 14.7 8.6 10.6Z" fill="currentColor" stroke="none"/>
+        </symbol>
+      </svg>
+      <section id="loading-panel" class="panel" aria-labelledby="loading-title" aria-busy="true">
+        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="loading-title">Cube Lab</h1></header>
+        <p id="loading-status" role="status">Nalagam laboratorij …</p>
+        <div id="loading-progress" class="progress indeterminate" role="progressbar" aria-label="Nalaganje" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      </section>
+
+      <section id="menu-panel" class="panel" aria-labelledby="menu-title" hidden>
+        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="menu-title">Cube Lab</h1><span id="menu-time" hidden><strong></strong></span></header>
+        <p id="menu-subtitle">Reši uganke v laboratoriju in poišči izhod.</p>
         <h2>Upravljanje</h2>
         <dl class="controls">
-          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>hoja</dd>
-          <dt>Miška</dt><dd>razgled</dd>
-          <dt><kbd>Space</kbd></dt><dd>skok</dd>
-          <dt><kbd>E</kbd></dt><dd>poberi/odloži kocko, ročica, tipkovnica</dd>
-          <dt><kbd>Esc</kbd></dt><dd>sprosti miško</dd>
-          <dt><kbd>P</kbd> / <kbd>F</kbd></dt><dd>učinki slike / glajenje robov</dd>
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Premikanje</dd>
+          <dt><kbd>Miška</kbd></dt><dd>Pogled</dd>
+          <dt><kbd>Preslednica</kbd></dt><dd>Skok</dd>
+          <dt><kbd>E</kbd></dt><dd>Uporabi predmet</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Premor</dd>
+          <dt><kbd>P</kbd><kbd>F</kbd></dt><dd>Učinki / glajenje robov</dd>
         </dl>
         <h2>Nastavitve</h2>
         <div class="settings">
@@ -255,22 +280,29 @@
             <input id="sensitivity" type="range"></label>
           <label>Vidno polje <output id="fov-value"></output>
             <input id="fov" type="range"></label>
-          <label>Obrni os Y <input id="invert-y" type="checkbox"></label>
           <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
         </div>
         <div class="actions">
-          <button id="play" class="primary" disabled>Začni igro</button>
+          <button id="play" class="primary">Začni igro</button>
+          <button id="restart" hidden>Začni znova</button>
         </div>
+        <p id="pointer-note" class="note" hidden>Klikni »Nadaljuj«, da igra znova zajame miško.</p>
       </section>
 
       <section id="ending-panel" class="panel" aria-labelledby="ending-title" tabindex="-1" hidden>
-        <h1 id="ending-title">POBEG USPEL!</h1>
+        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="ending-title">Pobeg uspel!</h1></header>
         <p>Odklenil si izhod in pobegnil iz laboratorija.</p>
-        <p class="stat">Tvoj čas: <strong id="ending-time"></strong></p>
+        <p class="stat">Tvoj čas <strong id="ending-time"></strong></p>
         <p class="stat" id="ending-best"></p>
         <div class="actions"><button id="play-again" class="primary">Igraj znova</button></div>
       </section>
 
+      <section id="error-panel" class="panel" aria-labelledby="error-title" role="alert" hidden>
+        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="error-title">Prišlo je do napake</h1></header>
+        <p id="error-message"></p>
+        <div id="error-details"></div>
+        <div class="actions"><button id="reload" class="primary">Poskusi znova</button></div>
+      </section>
     </div>
     <dialog id="keypad" aria-labelledby="keypad-title">
       <header>

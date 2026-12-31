@@ -4,7 +4,6 @@
 export type Settings = {
     // Multiplier for the base mouse sensitivity.
     sensitivity: number;
-    invertY: boolean;
     // Vertical field of view in degrees.
     fov: number;
     showStats: boolean;
@@ -12,7 +11,6 @@ export type Settings = {
 
 export const defaultSettings: Readonly<Settings> = {
     sensitivity: 1,
-    invertY: false,
     fov: 65,
     showStats: true,
 };
@@ -55,7 +53,6 @@ export function loadSettings(): Settings {
     }
     return {
         sensitivity: clamp(stored.sensitivity, settingLimits.sensitivity, defaultSettings.sensitivity),
-        invertY: typeof stored.invertY === "boolean" ? stored.invertY : defaultSettings.invertY,
         fov: clamp(stored.fov, settingLimits.fov, defaultSettings.fov),
         showStats: typeof stored.showStats === "boolean" ? stored.showStats : defaultSettings.showStats,
     };

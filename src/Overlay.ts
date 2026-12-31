@@ -1,22 +1,51 @@
 import { formatTime, settingLimits, type Settings } from "./Settings.ts";
 
+export type MenuMode = "start" | "pause";
+
+// An error with a message meant for the player. Other errors get a generic message.
+export class PlayerFacingError extends Error {
+    constructor(readonly playerMessage: string, details?: string) {
+        super(details ?? playerMessage);
+    }
+}
+
 function element<T extends HTMLElement>(id: string) {
     const found = document.getElementById(id);
     if (!found) throw Error(`index.html is missing #${id}`);
     return found as T;
 }
 
+// Controls the full-screen panels (loading, start/pause menu, ending, error) in index.html.
 export function createOverlay(settings: Settings, onSettingsChange: (settings: Settings) => void) {
     const overlay = element<HTMLDivElement>("overlay");
+    const panels = {
+        loading: element<HTMLElement>("loading-panel"),
+        menu: element<HTMLElement>("menu-panel"),
+        ending: element<HTMLElement>("ending-panel"),
+        error: element<HTMLElement>("error-panel"),
+    };
+    const loadingStatus = element<HTMLElement>("loading-status");
+    const progress = element<HTMLElement>("loading-progress");
     const play = element<HTMLButtonElement>("play");
+    const restart = element<HTMLButtonElement>("restart");
+    const pointerNote = element<HTMLElement>("pointer-note");
+    const menuSubtitle = element<HTMLElement>("menu-subtitle");
+    const menuTime = element<HTMLElement>("menu-time");
     const playAgain = element<HTMLButtonElement>("play-again");
+
+    function show(screen: keyof typeof panels) {
+        if (overlay.dataset.screen === "error") return;
+        for (const name of Object.keys(panels) as (keyof typeof panels)[]) panels[name].hidden = name !== screen;
+        overlay.dataset.screen = screen;
+        overlay.hidden = false;
+        panels.loading.setAttribute("aria-busy", String(screen === "loading"));
+    }
 
     // Settings controls apply immediately and are saved by the caller.
     const sensitivity = element<HTMLInputElement>("sensitivity");
     const sensitivityValue = element<HTMLOutputElement>("sensitivity-value");
     const fov = element<HTMLInputElement>("fov");
     const fovValue = element<HTMLOutputElement>("fov-value");
-    const invertY = element<HTMLInputElement>("invert-y");
     const showStats = element<HTMLInputElement>("show-stats");
     for (const [input, limits] of [[sensitivity, settingLimits.sensitivity], [fov, settingLimits.fov]] as const) {
         input.min = String(limits.min);
@@ -25,42 +54,63 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     }
     function renderSettings() {
         sensitivity.value = String(settings.sensitivity);
-        sensitivityValue.value = `${settings.sensitivity.toFixed(2)}×`;
+        sensitivityValue.value = `${settings.sensitivity.toFixed(2).replace(".", ",")}×`;
         fov.value = String(settings.fov);
         fovValue.value = `${settings.fov}°`;
-        invertY.checked = settings.invertY;
         showStats.checked = settings.showStats;
     }
     function update() {
         settings = {
             sensitivity: Number(sensitivity.value),
             fov: Number(fov.value),
-            invertY: invertY.checked,
             showStats: showStats.checked,
         };
         renderSettings();
         onSettingsChange(settings);
     }
-    for (const input of [sensitivity, fov, invertY, showStats]) input.addEventListener("input", update);
+    for (const input of [sensitivity, fov, showStats]) input.addEventListener("input", update);
     renderSettings();
 
+    element<HTMLButtonElement>("reload").addEventListener("click", () => location.reload());
+    restart.addEventListener("click", () => location.reload());
     playAgain.addEventListener("click", () => location.reload());
 
     return {
-        get visible() { return !overlay.hidden; },
-        showMenu(onPlay: () => void) {
-            play.disabled = false;
-            play.onclick = () => {
-                overlay.hidden = true;
-                onPlay();
-            };
+        // fraction: 0..1, or undefined when the size is unknown.
+        showLoading(status: string, fraction?: number) {
+            if (overlay.dataset.screen !== "loading") show("loading");
+            loadingStatus.textContent = status;
+            progress.classList.toggle("indeterminate", fraction === undefined);
+            const percent = fraction === undefined ? undefined : Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+            (progress.firstElementChild as HTMLElement).style.width = percent === undefined ? "" : `${percent}%`;
+            if (percent === undefined) progress.removeAttribute("aria-valuenow");
+            else progress.setAttribute("aria-valuenow", String(percent));
+        },
+
+        showMenu(mode: MenuMode, elapsed: number, onPlay: () => void) {
+            show("menu");
+            const paused = mode === "pause";
+            element("menu-title").textContent = paused ? "Premor" : "Cube Lab";
+            play.textContent = paused ? "Nadaljuj" : "Začni igro";
+            play.onclick = onPlay;
+            restart.hidden = !paused;
+            menuSubtitle.textContent = paused
+                ? "Nadaljuj, ko boš pripravljen."
+                : "Reši uganke v laboratoriju in poišči izhod.";
+            menuTime.hidden = !paused;
+            menuTime.querySelector("strong")!.textContent = formatTime(elapsed);
+            pointerNote.hidden = true;
             play.focus({ preventScroll: true });
         },
 
+        // Shown when the browser refuses to capture the mouse (e.g. right after Esc).
+        showPointerNote() {
+            pointerNote.textContent = "Za zajem miške znova klikni »" + play.textContent + "«.";
+            pointerNote.hidden = false;
+        },
+
         showEnding(elapsed: number, best: number | undefined, isRecord: boolean) {
-            element("menu-panel").hidden = true;
-            element("ending-panel").hidden = false;
-            overlay.hidden = false;
+            show("ending");
             element("ending-time").textContent = formatTime(elapsed);
             const bestLine = element("ending-best");
             bestLine.replaceChildren();
@@ -75,6 +125,21 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
                 bestLine.append(strong);
             }
             playAgain.focus({ preventScroll: true });
+        },
+
+        showError(error: unknown) {
+            show("error");
+            const message = error instanceof PlayerFacingError
+                ? error.playerMessage
+                : "Med igro je prišlo do nepričakovane napake. Osveži stran in poskusi znova.";
+            element("error-message").textContent = message;
+            const details = error instanceof Error ? error.message : String(error);
+            element("error-details").textContent = details === message ? "" : details;
+            element("reload").focus();
+        },
+
+        hide() {
+            overlay.hidden = true;
         },
     };
 }

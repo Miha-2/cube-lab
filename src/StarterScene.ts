@@ -50,13 +50,37 @@ function addMapColliders(scene: Scene) {
     syncBoxColliders(scene);
 }
 
-export async function createStarterScene() {
-    const response = await fetch("data/map/map.glb");
+// Downloads the map, reporting the received fraction when the server sends its size.
+async function downloadMap(url: string, onProgress?: (fraction: number) => void) {
+    const response = await fetch(url);
     if (!response.ok) {
         throw Error(`Could not load map: ${response.status} ${response.statusText}`);
     }
+    const total = Number(response.headers.get("Content-Length"));
+    const reader = response.body?.getReader();
+    // Compressed responses report the compressed size, so only trust it for identity encoding.
+    const encoded = (response.headers.get("Content-Encoding") ?? "identity") !== "identity";
+    if (!onProgress || !reader || !(total > 0) || encoded) {
+        reader?.releaseLock();
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    const data = new Uint8Array(total);
+    let received = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (received + value.length > total) throw Error("The map download is larger than announced.");
+        data.set(value, received);
+        received += value.length;
+        onProgress(received / total);
+    }
+    if (received !== total) throw Error("The map download ended early.");
+    return data;
+}
+
+export async function createStarterScene(onProgress?: (fraction: number) => void) {
     const parser = new GLTFParser();
-    await parser.setBinary(new Uint8Array(await response.arrayBuffer()));
+    await parser.setBinary(await downloadMap("data/map/map.glb", onProgress));
     connectRoomWiring(parser.data);
     connectHubLights(parser.data);
     const scene = await parser.parseScene(parser.data.scene ?? 0);

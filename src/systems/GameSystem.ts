@@ -22,11 +22,9 @@ const headClearance = 0.1;
 const gravity = 9.81;
 const jumpSpeed = 6.3;
 let mouseSensitivity = 0.002;
-let invertY = false;
 
-export function setLookSettings(sensitivity: number, invert: boolean) {
+export function setLookSettings(sensitivity: number) {
     mouseSensitivity = 0.002 * sensitivity;
-    invertY = invert;
 }
 
 const pitchLimit = Math.PI / 2 - 0.01;
@@ -96,7 +94,7 @@ function updateCameraLook(transform: Transform) {
 
     const [x, y, z] = vec3.subtract(vec3.create(), transform.target, transform.location);
     const yaw = Math.atan2(x, -z) + mouseX * mouseSensitivity;
-    const nextPitch = Math.atan2(y, Math.hypot(x, z)) - (invertY ? -mouseY : mouseY) * mouseSensitivity;
+    const nextPitch = Math.atan2(y, Math.hypot(x, z)) - mouseY * mouseSensitivity;
     // Keep the view direction from lining up with the up axis.
     const pitch = Math.max(-pitchLimit, Math.min(pitchLimit, nextPitch));
     clearMouseMovement();
