@@ -217,12 +217,21 @@ function getVerticalBoxSection(box: BoxContact, location: vec3) {
 
 export function getPlayerBoxContacts(
     scene: Scene, location: vec3, eyeHeight: number, playerHalfWidth: number, headClearance = 0,
-    unsupportedBox?: Transform
+    unsupportedBox?: Transform, reach = Infinity
 ) {
     const boxes: BoxContact[] = [];
     for (const entity of scene.getEntitiesByComponent(BoxCollider)) {
         const transform = entity.getComponent(Transform);
         if (!transform) continue;
+        if (reach !== Infinity) {
+            // Skip boxes that the player cannot touch horizontally this frame. Vertical range is kept
+            // so the nearest floor and ceiling are always found.
+            const [sx, sy, sz] = transform.scale;
+            const radius = Math.hypot(sx, sy, sz) + playerHalfWidth + reach;
+            const dx = transform.location[0] - location[0];
+            const dz = transform.location[2] - location[2];
+            if (dx * dx + dz * dz > radius * radius) continue;
+        }
         const box = getBoxBounds(transform, eyeHeight, playerHalfWidth, headClearance);
         const [x, , z] = vec3.rotateY([0, 0, 0], location, box.center, -box.yaw);
         const surface = getBoxSection(box.planes, 0, z - box.center[2]);

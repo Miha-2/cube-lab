@@ -27,6 +27,11 @@ export class Transform implements Component {
 
     uniformBuffer: GPUBuffer | null = null;
 
+    // Bookkeeping for TransformSystem: skip world matrices whose inputs did not change.
+    /** @internal */ worldPass = -1;
+    /** @internal */ worldChanged = false;
+    /** @internal */ worldParent: Transform | null | undefined = undefined;
+
     constructor(transformType: TransformType) {
         this._location = vec3.fromValues(0, 0, 0);
         this._rotation = quat.fromValues(0, 0, 0, 1);

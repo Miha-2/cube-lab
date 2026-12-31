@@ -167,7 +167,9 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
 
     // A held cube can block movement, but cannot support the player's feet.
     const heldCollider = getHeldCubeCollider(scene);
-    const boxes = getPlayerBoxContacts(scene, location, playerEyeHeight, playerHalfWidth, headClearance, heldCollider);
+    // Include room for sliding and stepping past the planned displacement.
+    const reach = vec3.distance(location, next) + 1.5;
+    const boxes = getPlayerBoxContacts(scene, location, playerEyeHeight, playerHalfWidth, headClearance, heldCollider, reach);
     const slopeLimit = maxWalkableSlope + 1e-6;
     const grounded = boxes.some(({ supportSlope }) => supportSlope !== undefined && Math.abs(supportSlope) <= slopeLimit);
     const steepBox = boxes.find(({ supportSlope }) => supportSlope !== undefined && Math.abs(supportSlope) > slopeLimit);
