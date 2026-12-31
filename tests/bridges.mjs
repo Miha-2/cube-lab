@@ -16,7 +16,7 @@ const camera = scene.getEntityByName('PlayerCamera').getComponent(Transform);
 
 const near = scene.getEntityByName('R08_MovingBridge').getComponent(Transform);
 const far = scene.getEntityByName('R08_MovingBridgeFar').getComponent(Transform);
-const cube = scene.getEntityByName('R07_Cube_01');
+const cube = scene.getEntityByName('R07_Cube_02');
 const carry = cube.getComponent(Carryable);
 const body = cube.getComponent(Transform);
 const tick = frames => {

@@ -27,6 +27,12 @@ export function connectRoomWiring(map: GlTF) {
             [length, 1, corner ? length : 1]);
     };
 
+    // Keep the cable meshes as templates for other rooms, but omit their Power instances.
+    for (let i = roots.length - 1; i >= 0; i--) {
+        const name = nodes[roots[i]].name ?? "";
+        if (/^R0[34]_PlateCable_/.test(name) || name === "R07_Cube_01") roots.splice(i, 1);
+    }
+
     // The wall lever lacks the housing proxy used for E interaction on floor levers.
     const wallLever = find("R09_WallLever");
     if (wallLever?.children && !find("COL_R09_WallLever")) {
