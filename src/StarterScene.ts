@@ -1,4 +1,8 @@
-import { mat4, vec3 } from "gl-matrix";
+import { Light, LightType } from "./components/Light.ts";
+import { Mesh } from "./components/Mesh.ts";
+import { BasicMaterial } from "./data/Material.ts";
+import { floatsPerVertex } from "./data/Primitive.ts";
+import { mat4, quat, vec3, vec4 } from "gl-matrix";
 import { BoxCollider } from "./components/BoxCollider.ts";
 import { Carryable } from "./components/Carryable.ts";
 import { PressurePlate } from "./components/PressurePlate.ts";
@@ -19,6 +23,63 @@ import { initializeCubeCarry } from "./systems/CubeCarrySystem.ts";
 import { connectHubLights } from "./systems/CodeDisplay.ts";
 import { initializeBridges } from "./systems/BridgeSystem.ts";
 import { initializeHub } from "./systems/HubSystem.ts";
+
+function addOverheadLight(scene: Scene) {
+    const source = new Entity();
+    source.name = "Overhead fill";
+    const light = new Light(LightType.Directional);
+    light.color = [0.68, 0.84, 1];
+    light.intensity = 0.16;
+    const transform = new Transform(TransformType.Free);
+    transform.rotation = quat.fromEuler(quat.create(), -55, 35, 0);
+    source.addComponent(transform);
+    source.addComponent(light);
+    scene.addEntity(source);
+}
+
+async function textureMetal(scene: Scene) {
+    // A repeating pair of recessed diagonal grips with a light bevel.
+    const size = 64;
+    const pixels = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const dx = x % 32 - 16;
+            const dy = y % 32 - 16;
+            const slope = (x < 32) === (y < 32) ? 1 : -1;
+            const across = dx + slope * dy;
+            const along = dx - slope * dy;
+            const grip = Math.abs(across) < 5 && Math.abs(along) < 15;
+            const value = grip ? (across < -2 ? 255 : 215) : 248;
+            pixels.set([value, value, value, 255], (y * size + x) * 4);
+        }
+    }
+    const metal = await createImageBitmap(new ImageData(pixels, size, size));
+    for (const entity of scene.getEntitiesByComponent(Mesh)) {
+        const parts = entity.getComponent(Mesh)!.getPrimitivesByMaterial(BasicMaterial);
+        if (!parts?.length) continue;
+        const cube = entity.getComponent(Carryable);
+        const floor = /^R\d+_(Annex|Entry|Far|Landing|Pit)?Floor(_|$)/.test(entity.name ?? "");
+        if (!cube && !floor) continue;
+        // Only the first primitive of each floor module is the flat tile surface.
+        for (const part of floor ? [parts[0]] : parts) {
+            const original = part.material as BasicMaterial;
+            if (original.baseTexture === metal || vec4.squaredLength(original.emission)) continue;
+            // Keep the shared wall materials and emissive cube faces intact.
+            const surface = new BasicMaterial(metal, original.baseColor);
+            surface.environmentStrength = original.environmentStrength;
+            part.material = surface;
+            // Floors have no UVs and some cube panels have collapsed UVs.
+            // Project along the dominant local normal so the pattern follows carried cubes.
+            const v = part.vertices;
+            const repeats = cube ? 4 : 2;
+            for (let i = 0; i < v.length; i += floatsPerVertex) {
+                const nx = Math.abs(v[i + 3]), ny = Math.abs(v[i + 4]), nz = Math.abs(v[i + 5]);
+                v[i + 6] = repeats * (nx > Math.max(ny, nz) ? v[i + 2] : v[i]);
+                v[i + 7] = repeats * (ny >= Math.max(nx, nz) ? v[i + 2] : v[i + 1]);
+            }
+        }
+    }
+}
 
 function addMapColliders(scene: Scene) {
     const proxies = scene.getEntitiesByComponent(BoxCollider);
@@ -87,6 +148,8 @@ export async function createStarterScene(onProgress?: (fraction: number) => void
     if (!scene) {
         throw Error("The exported map does not contain a playable scene.");
     }
+    addOverheadLight(scene);
+    await textureMetal(scene);
     addDoorLinings(scene);
     addClueProps(scene);
     computeTransforms(scene);

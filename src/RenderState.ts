@@ -60,7 +60,9 @@ export class RenderState {
 
         this.sampler = this.device.createSampler({
             addressModeU: 'repeat',
-            addressModeV: 'repeat'
+            addressModeV: 'repeat',
+            minFilter: 'linear',
+            magFilter: 'linear'
         });
     }
 

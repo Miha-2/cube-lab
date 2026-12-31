@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const events = new Map();
+globalThis.window = { addEventListener(type, callback) { events.set(type, callback); } };
+globalThis.ImageData = class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
+globalThis.createImageBitmap = async image => image;
+globalThis.fetch = async () => new Response(await readFile(new URL('../data/map/map.glb', import.meta.url)));
+
+const { createStarterScene } = await import('../dist/StarterScene.js');
+const { Light, LightType } = await import('../dist/components/Light.js');
+const { Mesh } = await import('../dist/components/Mesh.js');
+const { BasicMaterial } = await import('../dist/data/Material.js');
+const { floatsPerVertex } = await import('../dist/data/Primitive.js');
+
+const scene = await createStarterScene();
+const lights = scene.getEntitiesByComponent(Light).map(e => e.getComponent(Light)).filter(l => l.intensity > 0);
+assert(lights.filter(l => l.type === LightType.Point).length >= 3);
+assert(lights.some(l => l.type === LightType.Directional));
+
+const parts = name => scene.getEntityByName(name).getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial);
+const floor = parts('R01_Floor_2_2')[0];
+const cube = parts('R01_Cube_01');
+const metal = floor.material.baseTexture;
+assert(new Set(metal.data).size > 2);
+assert.equal(cube[0].material.baseTexture, metal);
+assert.notEqual(cube.find(p => p.material.emission[1] > 0).material.baseTexture, metal);
+for (const part of [floor, cube[0]]) {
+    for (const component of [6, 7]) {
+        const uv = part.vertices.filter((_, i) => i % floatsPerVertex === component);
+        assert(Math.max(...uv) > Math.min(...uv));
+    }
+}

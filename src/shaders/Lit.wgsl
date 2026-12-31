@@ -83,8 +83,8 @@ struct Model {
     clipPlane: vec4f,
 }
 
-struct PointLight {
-    positionIntensity: vec4f,
+struct Light {
+    vectorIntensity: vec4f,
     colorInvRangeSquared: vec4f,
 }
 
@@ -100,7 +100,7 @@ struct RoomBounds {
 }
 
 @group(0) @binding(0) var<uniform> camera: Camera;
-@group(0) @binding(1) var<storage, read> pointLights: array<PointLight>;
+@group(0) @binding(1) var<storage, read> lights: array<Light>;
 @group(0) @binding(2) var environmentMap: texture_cube_array<f32>;
 @group(0) @binding(3) var environmentSampler: sampler;
 @group(0) @binding(4) var<storage, read> roomBounds: array<RoomBounds>;
@@ -185,21 +185,23 @@ struct FragmentOutput {
 // Only sliding panels need discard. Other pipelines keep early depth testing.
 override clipPanel: bool = false;
 
-fn shade(input: VertexOutput) -> vec4f {
+fn shade(input: VertexOutput) -> FragmentOutput {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     if (clipPanel && input.clipDistance < 0.0) { discard; }
     let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
     let toCamera = camera.worldPosition.xyz - input.worldPosition;
     let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));
     var direct = vec3f(0.0);
-    for (var i = 0u; i < arrayLength(&pointLights); i++) {
-        let light = pointLights[i];
-        if (light.positionIntensity.w <= 0.0) {
+    for (var i = 0u; i < arrayLength(&lights); i++) {
+        let light = lights[i];
+        if (light.vectorIntensity.w <= 0.0) {
             continue;
         }
-        let toLight = light.positionIntensity.xyz - input.worldPosition;
+        // Negative inverse range marks a directional light without distance falloff.
+        let directional = light.colorInvRangeSquared.w < 0.0;
+        let toLight = select(light.vectorIntensity.xyz - input.worldPosition, light.vectorIntensity.xyz, directional);
         let distanceSquared = dot(toLight, toLight);
-        let relativeDistanceSquared = distanceSquared * light.colorInvRangeSquared.w;
+        let relativeDistanceSquared = distanceSquared * max(light.colorInvRangeSquared.w, 0.0);
         if (relativeDistanceSquared >= 1.0) {
             continue;
         }
@@ -213,7 +215,8 @@ fn shade(input: VertexOutput) -> vec4f {
         let reflected = reflect(-lightDirection, normal);
         let specular = pow(max(dot(reflected, viewDirection), 0.0), 32.0);
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
-        let radiance = light.colorInvRangeSquared.rgb * (light.positionIntensity.w * rangeFactor / safeDistanceSquared);
+        let attenuation = select(rangeFactor / safeDistanceSquared, 1.0, directional);
+        let radiance = light.colorInvRangeSquared.rgb * (light.vectorIntensity.w * attenuation);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
     var color = base.rgb * 0.05 + direct * 0.22 + material.emission * 1.1;
@@ -232,18 +235,21 @@ fn shade(input: VertexOutput) -> vec4f {
         let reflection = mix(0.6 * material.environmentStrength, edgeStrength, grazing);
         color += environment * reflection * select(1.0, 1.67, isFloor);
     }
-    return vec4f(color, base.a);
+    // Leave nearby controls clear and fade distant emissive halos with their surfaces.
+    let fog = 0.42 * smoothstep(4.0, 24.0, length(toCamera));
+    let mist = mix(color, vec3f(0.065, 0.105, 0.15), fog);
+    return FragmentOutput(vec4f(mist, base.a), vec4f(material.emission * (1.0 - fog), 1.0));
 }
 
 @fragment
 fn fragment(input: VertexOutput) -> FragmentOutput {
-    return FragmentOutput(shade(input), vec4f(material.emission, 1.0));
+    return shade(input);
 }
 
 // Map HDR light to the canvas range here when the composite pass is skipped.
 @fragment
 fn fragmentDirect(input: VertexOutput) -> @location(0) vec4f {
-    let color = shade(input);
+    let color = shade(input).scene;
     let peak = max(color.r, max(color.g, color.b));
     return vec4f(color.rgb / (1.0 + peak), color.a);
 }

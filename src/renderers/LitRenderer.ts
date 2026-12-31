@@ -15,7 +15,7 @@ import { floatsPerVertex } from "../data/Primitive.ts";
 import { getMeshBounds, ViewFrustum } from "./ViewFrustum.ts";
 import type { mat4 } from "gl-matrix";
 
-const pointLightFloatCount = 8;
+const lightFloatCount = 8;
 type Pipelines = { regular: GPURenderPipeline; panel: GPURenderPipeline; skinned: GPURenderPipeline; impact: GPURenderPipeline };
 
 // Renders textured objects with ambient and point lighting.
@@ -107,7 +107,7 @@ export class LitRenderer {
                     binding: 1,
                     visibility: GPUShaderStage.FRAGMENT,
                     texture: {
-                        sampleType: 'unfilterable-float',
+                        sampleType: 'float',
                         viewDimension: '2d',
                         multisampled: false
                     }
@@ -116,7 +116,7 @@ export class LitRenderer {
                     binding: 2,
                     visibility: GPUShaderStage.FRAGMENT,
                     sampler: {
-                        type: 'non-filtering'
+                        type: 'filtering'
                     }
                 }
             ]
@@ -296,20 +296,20 @@ export class LitRenderer {
         }
     }
 
-    private updatePointLights(scene: Scene) {
-        const pointLights: { light: Light; transform: Transform }[] = [];
+    private updateLights(scene: Scene) {
+        const lights: { light: Light; transform: Transform }[] = [];
         for (const entity of scene.getEntitiesByComponent(Light)) {
             const light = entity.getComponent(Light);
             const transform = entity.getComponent(Transform);
-            if (light?.type === LightType.Point && transform) pointLights.push({ light, transform });
+            if (light && transform && light.type !== LightType.Spot) lights.push({ light, transform });
         }
 
-        // Keep one zero-intensity entry when the scene has no point lights.
-        const floatCount = Math.max(1, pointLights.length) * pointLightFloatCount;
+        // Keep one zero-intensity entry when the scene has no lights.
+        const floatCount = Math.max(1, lights.length) * lightFloatCount;
         if (!this.frameLighting || this.frameLighting.data.length !== floatCount) {
             const data = new Float32Array(floatCount);
             const buffer = this.device.createBuffer({
-                label: 'PointLights',
+                label: 'Lights',
                 size: data.byteLength,
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
             });
@@ -328,17 +328,20 @@ export class LitRenderer {
         }
 
         const { buffer, data, bindGroup } = this.frameLighting;
-        if (pointLights.length === 0) data[3] = 0;
-        for (let i = 0; i < pointLights.length; i++) {
-            const { light, transform } = pointLights[i];
-            const offset = i * pointLightFloatCount;
+        if (lights.length === 0) data[3] = 0;
+        for (let i = 0; i < lights.length; i++) {
+            const { light, transform } = lights[i];
+            const offset = i * lightFloatCount;
             const worldMatrix = transform.worldMatrix;
-            data[offset] = worldMatrix[12];
-            data[offset + 1] = worldMatrix[13];
-            data[offset + 2] = worldMatrix[14];
+            // glTF lights shine along local -Z, so +Z points toward the source.
+            const directional = light.type === LightType.Directional;
+            const start = directional ? 8 : 12;
+            data[offset] = worldMatrix[start];
+            data[offset + 1] = worldMatrix[start + 1];
+            data[offset + 2] = worldMatrix[start + 2];
             data[offset + 3] = light.intensity;
             data.set(light.color, offset + 4);
-            data[offset + 7] = 1 / (light.range * light.range);
+            data[offset + 7] = directional ? -1 : 1 / (light.range * light.range);
         }
         this.device.queue.writeBuffer(buffer, 0, data);
         return bindGroup;
@@ -354,7 +357,7 @@ export class LitRenderer {
         const pipelines = this[target];
         if (projection && view) this.frustum.update(projection, view);
 
-        const frame = this.updatePointLights(scene);
+        const frame = this.updateLights(scene);
         pass.setBindGroup(0, frame);
         for (const entity of scene.entities) {
             const mesh = entity.getComponent(Mesh);
