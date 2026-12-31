@@ -39,22 +39,9 @@ export function connectRoomWiring(map: GlTF) {
     }
 
     const elbow = 0.25;
-    const leftDoor = find("R09_LeftDoor");
     const display = find("R09_ExitKeypad");
     const exitPlate = find("R09_ExitPressurePlate");
-    if (wallLever?.translation && leftDoor?.translation && display?.children && display.translation && exitPlate?.translation) {
-        // Replace the exported return wire to R07 with a local route outside both doorways.
-        for (let i = roots.length - 1; i >= 0; i--) {
-            if (nodes[roots[i]].name?.startsWith("R09_Cable_Lever_")) roots.splice(i, 1);
-        }
-        leftDoor.extras = { ...leftDoor.extras, signal_source: wallLever.extras?.signal_id };
-        const bottom = find("R09_WallLever__WallLever_Cable_Bottom");
-        const right = find("R09_WallLever__WallLever_Cable_Right");
-        if (bottom && right) {
-            bottom.extras = right.extras;
-            right.extras = undefined;
-        }
-        wallLever.extras = { ...wallLever.extras, intended_target: leftDoor.name };
+    if (display?.children && display.translation && exitPlate?.translation) {
         display.children.push(nodes.push({
             name: "COL_R09_ExitKeypad",
             extras: { collision_type: "box" },
@@ -64,18 +51,6 @@ export function connectRoomWiring(map: GlTF) {
 
         const riser = find("R09_Cable_Keypad_Riser");
         const wall = find("R09_Cable_Keypad_Wall");
-        const [x, , z] = wallLever.translation;
-        const doorX = leftDoor.translation[0] + 1.2;
-        const row = leftDoor.translation[2] + 0.42;
-        // Rotate the straight section up the wall with its light facing into the room.
-        segment("R09_LeverWall", wallLever, wall, [x, 0.82, z], [0.5, 0.5, 0.5, 0.5], [0.6, 1, 1]);
-        segment("R09_LeverRiser", wallLever, riser, [x, 0, z + 0.04], [0, Math.SQRT1_2, 0, Math.SQRT1_2]);
-        cable("R09_LeverLead", wallLever, "z", x, (z + 0.54 + row - elbow) / 2, row - elbow - z - 0.54);
-        cable("R09_LeverTurn", wallLever, "corner", x, row, 2 * elbow, 0);
-        cable("R09_LeverCross", wallLever, "x", (doorX + x) / 2, row, x - doorX - 2 * elbow);
-        cable("R09_LeverDoorTurn", wallLever, "corner", doorX, row, 2 * elbow, -Math.PI / 2);
-        cable("R09_LeverDoor", wallLever, "z", doorX, row - 0.4, 0.3);
-
         // Feed the display at its near edge, separate from the existing output to the exit.
         const [px, , pz] = exitPlate.translation;
         const [kx, , kz] = display.translation;

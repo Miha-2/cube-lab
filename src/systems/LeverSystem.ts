@@ -11,6 +11,10 @@ import { setSignalActive } from "./SignalSystem.ts";
 const targets = new WeakMap<Scene, Transform>();
 export function getLeverInteractionTarget(scene: Scene) { return targets.get(scene); }
 
+function isLatched(signal: SignalState) {
+    return signal.active && (signal.id === "R04_FreestandingLever" || signal.id === "R09_WallLever");
+}
+
 export function updateLever(scene: Scene, camera: Transform, interact: boolean) {
     targets.delete(scene);
     if (getHeldCubeCollider(scene)) return;
@@ -21,9 +25,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
     let selected: SignalState | undefined;
     for (const entity of scene.getEntitiesByComponent(Lever)) {
         const signal = entity.parent?.getComponent(SignalState);
-        if (!signal || signal.source) continue;
-        // The Power bypass locks on permanently once used.
-        if (signal.id === "R04_FreestandingLever" && signal.active) continue;
+        if (!signal || signal.source || isLatched(signal)) continue;
         const lever = entity.getComponent(Lever)!;
         const handle = entity.getComponent(Transform)!;
         lever.offRotation ??= quat.clone(handle.rotation);
@@ -49,7 +51,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
         // glTF converts this asset's Blender Y hinge to local Z (-35° to +35°).
         handle.rotation = quat.rotateZ(quat.create(), lever.offRotation, signal.active ? 70 * Math.PI / 180 : 0);
     }
-    if (!selected || (selected.id === "R04_FreestandingLever" && selected.active)) return;
+    if (!selected || isLatched(selected)) return;
     if (selected.id === "R06_FreestandingLever") return selected.active ? "leverRight" : "leverLeft";
     return selected.active ? "leverOff" : "leverOn";
 }

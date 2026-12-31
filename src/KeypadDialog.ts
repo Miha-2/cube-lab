@@ -9,18 +9,23 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     const slots = dialog.querySelectorAll<HTMLElement>(".keypad-digits span");
     const status = dialog.querySelector<HTMLElement>("[role=status]")!;
     const confirm = dialog.querySelector<HTMLButtonElement>("[data-key=confirm]")!;
-    let length = 4;
+    const parts = dialog.querySelectorAll<HTMLButtonElement>(".keypad-digits button");
+    const drafts = { hub: ["", ""], storage: ["", ""], exit: ["", ""] };
+    let digits = drafts.hub;
+    let part = 0;
+    let width = 2;
     let locked = false;
+    let unpowered = false;
     let lockMessage = "";
-    let digits = "";
     let restoreLock = false;
 
     function display(message = "") {
-        const width = length / 2;
-        const padded = (digits + "––––").slice(0, length);
-        slots.forEach((slot, i) => { slot.textContent = padded.slice(i * width, (i + 1) * width); });
-        confirm.disabled = locked || digits.length !== length;
-        const instruction = length === 2 ? "Vnesi dve števki" : "Vnesi štiri števke";
+        slots.forEach((slot, i) => {
+            slot.textContent = (digits[i] + "––").slice(0, width);
+            parts[i].classList.toggle("current", !unpowered && i === part);
+        });
+        confirm.disabled = locked || digits.some(value => value.length < width);
+        const instruction = width === 1 ? "Vnesi dve števki" : "Vnesi štiri števke";
         status.textContent = message || (locked ? lockMessage : `${instruction} in potrdi z Enter.`);
         dialog.classList.toggle("invalid", !!message);
     }
@@ -36,20 +41,28 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             close();
             return;
         }
-        if (locked) return;
+        if (unpowered) return;
+        if (key === "part0" || key === "part1") {
+            part = key === "part0" ? 0 : 1;
+            display();
+            return;
+        }
         if (key === "confirm") {
-            if (digits.length !== length) return;
-            if (submitKeypadCode(scene, digits)) {
+            if (confirm.disabled) return;
+            if (submitKeypadCode(scene, digits.join(""))) {
                 close();
             } else {
-                digits = "";
+                digits.fill("");
+                part = 0;
                 display("Napačna koda. Poskusi znova.");
             }
         } else if (key === "erase") {
-            digits = digits.slice(0, -1);
+            if (!digits[part]) part = 1 - part;
+            digits[part] = digits[part].slice(0, -1);
             display();
-        } else if (/^[0-9]$/.test(key) && digits.length < length) {
-            digits += key;
+        } else if (/^[0-9]$/.test(key) && digits[part].length < width) {
+            digits[part] += key;
+            if (digits[part].length === width && digits[1 - part].length < width) part = 1 - part;
             display();
         }
     }
@@ -80,15 +93,17 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             const storage = target.kind === "storage";
             const exit = target.kind === "exit";
             locked = target.locked;
-            lockMessage = exit ? "Zaslon je brez napajanja." : "Najprej reši uganko v skladišču.";
-            length = storage ? 2 : 4;
+            unpowered = exit && locked;
+            lockMessage = exit ? "Zaslon je brez napajanja." : "Vnos ostane shranjen. Za potrditev reši uganko v skladišču.";
+            width = storage ? 1 : 2;
             title.textContent = exit ? "Izhod" : storage ? "Skladišče" : "Osrednja vrata";
             dialog.classList.toggle("symbols", exit);
             const names = storage ? ["STORAGE A", "STORAGE B"] : ["POWER", "STORAGE"];
             labels.forEach((label, i) => {
                 label.textContent = target.symbols?.slice(i * 2, i * 2 + 2).join("") ?? names[i];
             });
-            digits = "";
+            digits = drafts[target.kind];
+            part = digits[0].length === width ? 1 : 0;
             display();
             setGameInputPaused(true);
             restoreLock = document.pointerLockElement === canvas;

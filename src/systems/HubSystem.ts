@@ -35,6 +35,7 @@ type Hub = {
     fence: Transform;
     fenceBounds: BoxBounds;
     fencePlate: SignalState;
+    fenceLatch: SignalState;
     exit: Keypad;
     exitPlate: SignalState;
 };
@@ -122,6 +123,7 @@ export function initializeHub(scene: Scene, map: GlTF) {
     const fence = scene.getEntityByName("R07_FenceGate")?.getComponent(Transform);
     if (!fence) throw Error("Missing Central Hub gate.");
     signal("R07_SideRoomDoor").source = signal("R07_LaserBeam").id;
+    signal("R09_LeftDoor").source = signal("R08_LaserBeam").id;
     const exit = signal("R09_ExitKeypad");
     const combination = exitCombination(map, String(extras(exit.id)?.symbol_order));
     const code = power + storageOutput;
@@ -141,6 +143,7 @@ export function initializeHub(scene: Scene, map: GlTF) {
         fence,
         fenceBounds: getWorldBoxBounds(mapCollider(scene, "COL_R07_FenceGate")),
         fencePlate: signal("R07_PressurePlate"),
+        fenceLatch: signal("R09_WallLever"),
         exit: {
             ...createKeypad(scene, exit, combination.code, "exit", createExitDisplay(scene, combination.code)),
             symbols: combination.symbols
@@ -157,7 +160,7 @@ function overlaps(a: BoxBounds, b: BoxBounds) {
 
 function updateCentralRoom(hub: Hub, bodies: BoxBounds[], dt: number) {
     const [x, y, z] = hub.fence.location;
-    const target = hub.fencePlate.active ? -hub.fenceBounds.max[1] - 0.05 : 0;
+    const target = hub.fencePlate.active || hub.fenceLatch.active ? -hub.fenceBounds.max[1] - 0.05 : 0;
     if (y === target || (y < target && bodies.some(box => overlaps(box, hub.fenceBounds)))) return false;
     const step = 3 * dt;
     hub.fence.location = [x, y + Math.max(-step, Math.min(step, target - y)), z];
