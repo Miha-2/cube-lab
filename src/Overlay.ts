@@ -29,7 +29,9 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     const play = element<HTMLButtonElement>("play");
     const restart = element<HTMLButtonElement>("restart");
     const pointerNote = element<HTMLElement>("pointer-note");
-    const menuSubtitle = element<HTMLElement>("menu-subtitle");
+    const settingsButton = element<HTMLButtonElement>("settings-button");
+    const back = element<HTMLButtonElement>("back");
+    const title = element("menu-title");
     const menuTime = element<HTMLElement>("menu-time");
     const playAgain = element<HTMLButtonElement>("play-again");
 
@@ -75,6 +77,18 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     restart.addEventListener("click", () => location.reload());
     playAgain.addEventListener("click", () => location.reload());
 
+    function showStartPanel(mode: "start" | "settings") {
+        panels.menu.dataset.mode = mode;
+        title.textContent = mode === "start" ? "Cube Lab" : "Nastavitve";
+        pointerNote.hidden = true;
+        (mode === "start" ? settingsButton : sensitivity).focus();
+    }
+    settingsButton.onclick = () => showStartPanel("settings");
+    back.onclick = () => showStartPanel("start");
+    panels.menu.addEventListener("keydown", event => {
+        if (event.key === "Escape" && panels.menu.dataset.mode === "settings") showStartPanel("start");
+    });
+
     return {
         // fraction: 0..1, or undefined when the size is unknown.
         showLoading(status: string, fraction?: number) {
@@ -90,13 +104,11 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
         showMenu(mode: MenuMode, elapsed: number, onPlay: () => void) {
             show("menu");
             const paused = mode === "pause";
-            element("menu-title").textContent = paused ? "Premor" : "Cube Lab";
+            panels.menu.dataset.mode = mode;
+            title.textContent = paused ? "Premor" : "Cube Lab";
             play.textContent = paused ? "Nadaljuj" : "Začni igro";
             play.onclick = onPlay;
             restart.hidden = !paused;
-            menuSubtitle.textContent = paused
-                ? "Nadaljuj, ko boš pripravljen."
-                : "Reši uganke v laboratoriju in poišči izhod.";
             menuTime.hidden = !paused;
             menuTime.querySelector("strong")!.textContent = formatTime(elapsed);
             pointerNote.hidden = true;
