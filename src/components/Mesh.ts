@@ -6,6 +6,7 @@ import type { MaterialConstructor } from "../Utils.ts";
 // The mesh component, holding the renderable 3D model data
 // and corresponding GPU vertex/index buffers.
 export class Mesh implements Component {
+    verticesDirty = false;
     primitives: Map<MaterialConstructor, Primitive[]> = new Map();
 
     constructor() {}

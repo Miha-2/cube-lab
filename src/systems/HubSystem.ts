@@ -14,7 +14,8 @@ type Keypad = {
     symbols?: string[];
     terminal: SignalState;
     code: string;
-    showResult: () => void;
+    showInput: (digits: string) => void;
+    showResult?: () => void;
     bounds: BoxBounds;
     pedestal: Transform;
 };
@@ -53,17 +54,17 @@ function mapCollider(scene: Scene, name: string) {
 }
 
 function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: Keypad["kind"],
-    showResult: () => void): Keypad {
+    display: Pick<Keypad, "showInput" | "showResult">): Keypad {
     const pedestal = mapCollider(scene, `COL_${terminal.id}`);
     const bounds = getWorldBoxBounds(pedestal);
-    if (kind === "exit") return { terminal, code, pedestal, bounds, kind, showResult };
+    if (kind === "exit") return { terminal, code, pedestal, bounds, kind, ...display };
     // The player collider ends at the pedestal. Include the tilted screen in the E target.
     bounds.max[1] += 0.45;
     for (const axis of [0, 2]) {
         bounds.min[axis] -= 0.12;
         bounds.max[axis] += 0.12;
     }
-    return { terminal, code, pedestal, bounds, kind, showResult };
+    return { terminal, code, pedestal, bounds, kind, ...display };
 }
 
 // Match the order on the wall to the four symbol/number signs exported with the rooms.
@@ -187,7 +188,7 @@ export function getKeypadInteractionTarget(scene: Scene) {
     if (!hub?.target) return;
     const { bounds, kind } = hub.target;
     const locked = (kind === "hub" && !hub.storage.terminal.active) || (kind === "exit" && !hub.exitPlate.active);
-    return { bounds, kind, locked, symbols: hub.target.symbols };
+    return { bounds, kind, locked, symbols: hub.target.symbols, showInput: hub.target.showInput };
 }
 
 export function updateKeypadTarget(scene: Scene, camera: Transform) {
@@ -217,6 +218,7 @@ export function submitKeypadCode(scene: Scene, digits: string) {
     if (!hub || !keypad || keypad.terminal.active || getKeypadInteractionTarget(scene)?.locked) return false;
     if (digits !== keypad.code) return false;
     setSignalActive(scene, keypad.terminal.id, true);
-    keypad.showResult();
+    keypad.showInput(digits);
+    keypad.showResult?.();
     return true;
 }

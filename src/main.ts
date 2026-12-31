@@ -85,7 +85,6 @@ function resize() {
     renderState.updateRenderTextureSizes(width, height);
 }
 
-window.addEventListener('resize', (_) => resize());
 resize();
 
 
@@ -223,13 +222,9 @@ function update(timestamp: number) {
     const dt = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
 
-    if (keypad.isOpen) {
-        if (sampleStart !== undefined) resetFPS();
-        requestAnimationFrame(update);
-        return;
-    }
+    if (keypad.isOpen && sampleStart !== undefined) resetFPS();
 
-    const action = updateGame(scene, dt);
+    const action = keypad.isOpen ? undefined : updateGame(scene, dt);
     if (action === "openKeypad") keypad.open();
     if (exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {
         if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -244,14 +239,23 @@ function update(timestamp: number) {
     updateBuffers(renderState, scene);
 
     render(renderState, scene);
-    updateFPS(timestamp);
+    if (!keypad.isOpen) updateFPS(timestamp);
 
     requestAnimationFrame(update);
 }
 
 // Render the scene behind the menu without advancing the simulation.
-updateBuffers(renderState, scene);
-render(renderState, scene);
+function renderMenuBackground() {
+    updateBuffers(renderState, scene);
+    render(renderState, scene);
+}
+renderMenuBackground();
+new ResizeObserver(() => {
+    if (canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight) return;
+    resize();
+    if (overlay.visible) renderMenuBackground();
+}).observe(canvas);
+
 overlay.showMenu(() => {
     setGameInputPaused(false);
     canvas.requestPointerLock?.()?.catch(() => canvas.focus());

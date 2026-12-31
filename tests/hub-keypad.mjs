@@ -34,15 +34,20 @@ const gateLights = [
     'R02_CenterGate__Door_Indicator_TopRight',
     'R02_CenterGate__LockBadge__Display_EmissiveBorder'
 ].map(name => scene.getEntityByName(name).getComponent(SignalIndicator));
+const visible = name => scene.getEntityByName(name).getComponent(Transform).scale[0] > 0;
+const hubDigits = 'R02_FourDigitKeypad__Keypad4_Display__Digits';
+const powerDigits = 'R02_SecurityDisplay__Artwork__PowerDigits';
+const storageRow = 'R02_SecurityDisplay__Artwork__StorageDigits';
 function checkHubDisplay(unlocked) {
+    assert(visible(powerDigits) && visible(hubDigits), 'Saved Power digits remain visible');
+    assert(!visible('R02_FourDigitKeypad__Keypad4_Digit_1') && !visible('R02_SecurityDisplay__PowerSlot1'));
     for (const light of gateLights) assert.equal(light.lastActive, unlocked);
     for (const name of ['R02_CenterGate__LockBadge__Artwork', 'R02_SecurityDisplay__Instruction',
-        'R02_SecurityDisplay__PowerSlot1', 'R02_SecurityDisplay__StorageSlot1', 'R02_FourDigitKeypad__Keypad4_Digit_1']) {
+        'R02_SecurityDisplay__StorageSlot1']) {
         assert.equal(scene.getEntityByName(name).getComponent(Transform).scale[0] === 0, unlocked, name);
     }
     for (const name of ['R02_CenterGate__LockBadge__Check', 'R02_SecurityDisplay__Artwork__Check',
-        'R02_SecurityDisplay__Artwork__PowerDigits', 'R02_SecurityDisplay__Artwork__StorageDigits',
-        'R02_FourDigitKeypad__Keypad4_Display__Digits']) {
+        storageRow]) {
         assert.equal(scene.getEntityByName(name).getComponent(Transform).scale[0] > 0, unlocked, name);
     }
 }
@@ -225,6 +230,9 @@ const press = key => handlers.keydown({ key, preventDefault() {}, stopPropagatio
 keypad.open();
 handlers.click({ target: { closest: () => ({ dataset: { key: 'part1' } }) } });
 press('3');
+assert(visible(hubDigits) && visible(storageRow) && !visible(powerDigits));
+assert(!visible('R02_FourDigitKeypad__Keypad4_Digit_3'));
+assert(visible('R02_FourDigitKeypad__Keypad4_Digit_4'));
 press('6');
 press('Escape');
 keypad.open();
@@ -267,6 +275,10 @@ checkStorageKeypad(false);
 assert.equal(display.scale[0], 0);
 keypad.open();
 assert.equal(slots[0].textContent, '–');
+press('4');
+assert(storageDigits.getComponent(Transform).scale[0] > 0 && display.scale[0] === 0, 'Input is visible before the reward');
+press('Backspace');
+checkStorageKeypad(false);
 press('4');
 press('9');
 press('Enter');
@@ -339,6 +351,10 @@ assert(!submitKeypadCode(scene, '3816'));
 assert(!open('R09_ExitDoor'));
 keypad.open();
 assert.deepEqual(labels.map(label => label.textContent), ['△', '◇', '○', '□']);
+for (const digit of '8888') press(digit);
+assert(visible('R09_ExitKeypad__Digits') && !open('R09_ExitDoor'));
+press('Enter');
+assert(!visible('R09_ExitKeypad__Digits'), 'Invalid code clears the model');
 for (const digit of '8163') press(digit);
 assert.deepEqual(slots.map(slot => slot.textContent), ['8', '1', '6', '3']);
 press('Enter');

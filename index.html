@@ -168,7 +168,16 @@
         font: 500 15px/1.35 system-ui, sans-serif;
         box-shadow: inset 0 1px #ffffff12, 0 24px 80px #0009;
       }
-      #keypad::backdrop { background: #070b1099; backdrop-filter: blur(6px); }
+      body:has(#keypad[open]) { background: #0c1116; }
+      #keypad::backdrop { background: transparent; }
+      @media (min-width: 700px) {
+        body:has(#keypad[open]) canvas { width: calc(96vw - min(374px, 36vw)); }
+        #keypad { margin-right: 2vw; width: min(374px, 36vw); }
+      }
+      @media (max-width: 699px) {
+        body:has(#keypad[open]) canvas { height: 52vh; }
+        #keypad { margin-bottom: 8px; max-height: 46vh; overflow-y: auto; }
+      }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
       #keypad h2 { font-size: 19px; font-weight: 580; letter-spacing: -.025em; margin: 0; outline: none; }
       #keypad button {

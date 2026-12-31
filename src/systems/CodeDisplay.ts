@@ -36,8 +36,7 @@ function materialOf(entity: Entity) {
     return material;
 }
 
-function readout(scene: Scene, parent: Entity, material: Material, code: string,
-    location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits", slotSpacing?: number) {
+function geometry(code: string, pitch: number, beveled: boolean) {
     const vertices: number[] = [];
     const indices: number[] = [];
     function polygon(points: number[][]) {
@@ -52,11 +51,11 @@ function readout(scene: Scene, parent: Entity, material: Material, code: string,
             polygon([[-0.09, -0.23], [0.30, 0.16], [0.22, 0.24], [-0.09, -0.07]]);
             continue;
         }
+        if (digit === " ") continue;
         for (const segment of glyphs[Number(digit)]) {
             const [x, y] = segments[segment];
-            const pitch = slotSpacing ? slotSpacing / scale[0] : 0.4;
-            const center = (i - (code.length - 1) / 2) * pitch + (slotSpacing && digit === "1" ? 0 : x);
-            if (slotSpacing) {
+            const center = (i - (code.length - 1) / 2) * pitch + (beveled && digit === "1" ? 0 : x);
+            if (beveled) {
                 // Inset the beveled ends so neighboring illuminated segments stay distinct.
                 const r = x === 0 ? 0.10 : 0.12;
                 const t = 0.022;
@@ -70,8 +69,18 @@ function readout(scene: Scene, parent: Entity, material: Material, code: string,
         }
     }
 
+    return { vertices, indices };
+}
+
+function readout(scene: Scene, parent: Entity, material: Material, code: string,
+    location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits", slots?: Transform[], slotSpacing?: number) {
+    const pitch = slotSpacing ? slotSpacing / scale[0] : 0.4;
+    // Reserve all seven segments for each digit. Edits reuse the same WebGPU buffers.
+    const { vertices, indices } = geometry(slots ? "8".repeat(code.length) : code, pitch, !!slotSpacing);
+    const originalScales = slots?.map(slot => slot.scale);
     const mesh = new Mesh();
-    mesh.addPrimitive(new Primitive(new Float32Array(vertices), new Uint16Array(indices), material));
+    const primitive = new Primitive(new Float32Array(vertices), new Uint16Array(indices), material);
+    mesh.addPrimitive(primitive);
     const digits = new Entity();
     digits.name = `${parent.name}__${label}`;
     digits.parent = parent;
@@ -81,7 +90,20 @@ function readout(scene: Scene, parent: Entity, material: Material, code: string,
     digits.addComponent(transform);
     digits.addComponent(mesh);
     scene.addEntity(digits);
-    return () => { transform.scale = scale; };
+    let previous: string | undefined;
+    return (value = code) => {
+        if (value === previous) return;
+        previous = value;
+        if (slots && originalScales) {
+            slots.forEach((slot, i) => { slot.scale = value[i] === " " ? originalScales[i] : [0, 0, 0]; });
+            const next = geometry(value, pitch, !!slotSpacing);
+            primitive.vertices.set(next.vertices);
+            // Collapse unused triangles so no strokes survive a backspace.
+            primitive.vertices.fill(0, next.vertices.length);
+            mesh.verticesDirty = true;
+        }
+        transform.scale = value.trim() ? scale : [0, 0, 0];
+    };
 }
 
 function displayPart(scene: Scene, name: string) {
@@ -98,13 +120,9 @@ export function createStorageDisplay(scene: Scene, clue: Entity, input: string, 
         displayPart(scene, `R06_TwoDigitKeypad__Keypad_Digit_${side}`).getComponent(Transform)!);
 
     // The terminal confirms A/B. The wall shows the separate reward for the hub.
-    const showInput = readout(scene, pad, status, input, [0, -0.06, 0.062], [0.375, 0.24, 1]);
+    const showInput = readout(scene, pad, status, input, [0, -0.06, 0.062], [0.375, 0.24, 1], "Digits", slots);
     const showOutput = readout(scene, screen, materialOf(clue), output, [0, 0, 0.067], [1, 1, 1]);
-    return () => {
-        for (const slot of slots) slot.scale = [0, 0, 0];
-        showInput();
-        showOutput();
-    };
+    return { showInput, showResult: showOutput };
 }
 
 export function createHubDisplay(scene: Scene, code: string) {
@@ -117,32 +135,40 @@ export function createHubDisplay(scene: Scene, code: string) {
     const status = materialOf(part("R02_FourDigitKeypad__Keypad4_Status"));
     const placeholders = [
         part("R02_CenterGate__LockBadge__Artwork"),
-        part("R02_SecurityDisplay__Instruction"),
-        ...[1, 2, 3, 4].map(i => part(`R02_FourDigitKeypad__Keypad4_Digit_${i}`)),
-        ...[1, 2].map(i => part(`R02_SecurityDisplay__PowerSlot${i}`)),
-        ...[1, 2].map(i => part(`R02_SecurityDisplay__StorageSlot${i}`))
+        part("R02_SecurityDisplay__Instruction")
     ];
     // Match the existing slot centres in each model's local coordinate system.
+    const slots = [1, 2, 3, 4].map(i => part(`R02_FourDigitKeypad__Keypad4_Digit_${i}`).getComponent(Transform)!);
+    const showPad = readout(scene, pad, status, code, [0, -0.055, 0.062], [0.25, 0.24, 1], "Digits", slots);
+    function row(name: string, value: string, y: number) {
+        const cells = [1, 2].map(i => part(`R02_SecurityDisplay__${name}Slot${i}`));
+        return readout(scene, screen, materialOf(cells[0]), value, [0.438, y, 0.073], [0.365, 0.215, 1],
+            name + "Digits", cells.map(cell => cell.getComponent(Transform)!));
+    }
+    const showPower = row("Power", code.slice(0, 2), 0.10);
+    const showStorage = row("Storage", code.slice(2), -0.078);
+    function showInput(value: string) {
+        showPad(value);
+        showPower(value.slice(0, 2));
+        showStorage(value.slice(2));
+    }
     const reveal = [
-        readout(scene, pad, status, code, [0, -0.055, 0.062], [0.25, 0.24, 1]),
         readout(scene, badge, status, "✓", [0, 0, 0.094], [1.12, 0.91, 1]),
-        readout(scene, screen, status, "✓", [0, -0.316, 0.073], [0.32, 0.32, 1]),
-        readout(scene, screen, materialOf(part("R02_SecurityDisplay__PowerSlot1")), code.slice(0, 2),
-            [0.438, 0.10, 0.073], [0.365, 0.215, 1], "PowerDigits"),
-        readout(scene, screen, materialOf(part("R02_SecurityDisplay__StorageSlot1")), code.slice(2),
-            [0.438, -0.078, 0.073], [0.365, 0.215, 1], "StorageDigits")
+        readout(scene, screen, status, "✓", [0, -0.316, 0.073], [0.32, 0.32, 1])
     ];
-    return () => {
+    function showResult() {
         // Both displays use the same panel geometry. Swap the red backing for the neutral screen.
         badgeFace.addComponent(unlockedFace);
         for (const entity of placeholders) entity.getComponent(Transform)!.scale = [0, 0, 0];
         for (const show of reveal) show();
-    };
+    }
+    return { showInput, showResult };
 }
 
 export function createExitDisplay(scene: Scene, code: string) {
     const screen = displayPart(scene, "R09_ExitKeypad");
     const cyan = materialOf(displayPart(scene, "R09_ExitKeypad__Icon_Circle"));
     // The four slots are 0.28 m apart in the wall display's local coordinates.
-    return readout(scene, screen, cyan, code, [0, -0.1865, 0.078], [0.29, 0.235, 1], "Digits", 0.28);
+    const showInput = readout(scene, screen, cyan, code, [0, -0.1865, 0.078], [0.29, 0.235, 1], "Digits", [], 0.28);
+    return { showInput };
 }

@@ -135,6 +135,11 @@ export function updateBuffers(state: RenderState, scene: Scene) {
     // We only update buffers that likely change every frame.
     // Change if your buffer update requirements are different.
     for (const entity of scene.entities) {
+        const mesh = entity.getComponent(Mesh);
+        if (mesh?.verticesDirty) {
+            _writeMeshBuffers(state, entity);
+            mesh.verticesDirty = false;
+        }
         const indicator = entity.getComponent(SignalIndicator);
         if (indicator?.dirty) {
             _writeMaterialBuffer(state, entity);
