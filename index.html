@@ -6,6 +6,12 @@
     <title>Cube Lab</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="./cube.svg">
     <style>
+      :root {
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        --ice: #98e9ed;
+        --blue: #2265a1;
+        --ink: #0c202a;
+      }
       body {
         width: 100vw;
         height: 100vh;
@@ -28,13 +34,19 @@
         bottom: 12px;
         display: flex;
         gap: 12px;
-        color: rgb(255 255 255 / 55%);
-        font: 12px system-ui, sans-serif;
+        color: #c5d6e0;
+        background: #101923d9;
+        border-left: 3px solid var(--blue);
+        text-transform: uppercase;
+        padding: 5px 8px;
+        font: 600 12px var(--mono);
         font-variant-numeric: tabular-nums;
         text-shadow: 0 1px 3px #000;
         pointer-events: none;
         user-select: none;
       }
+
+      #fps { color: var(--ice); }
 
       .crosshair {
         position: fixed;
@@ -51,7 +63,7 @@
       .crosshair::after {
         content: "";
         grid-area: 1 / 1;
-        background: white;
+        background: var(--ice);
       }
 
       .crosshair::before {
@@ -68,10 +80,11 @@
         position: fixed;
         transform: translate(-50%, calc(-100% - 8px));
         padding: 6px 10px;
-        border-radius: 6px;
-        background: rgba(12, 16, 22, 0.85);
+        background: #101923ed;
+        box-shadow: 0 3px var(--blue);
+        text-transform: uppercase;
         color: white;
-        font: 500 14px/1.4 system-ui, sans-serif;
+        font: 700 14px/1.4 var(--mono);
         pointer-events: none;
       }
 
@@ -79,8 +92,9 @@
         display: inline-block;
         margin-right: 5px;
         padding: 0 5px;
-        border: 1px solid rgba(255, 255, 255, 0.6);
-        border-radius: 3px;
+        background: var(--ice);
+        color: var(--ink);
+        box-shadow: 0 2px var(--blue);
         font: inherit;
         font-weight: 700;
       }
@@ -112,36 +126,36 @@
       }
       [data-mode=start] header { justify-content: center; gap: .18em; font-size: min(11vw, 112px, 22vh); }
       [data-mode=start] header img { width: .84em; height: .84em; }
-      #menu-panel[data-mode=start] h1 { font-size: inherit; line-height: 1; letter-spacing: -.025em; word-spacing: .035em; font-weight: 700; }
+      #menu-panel[data-mode=start] h1 { font: 700 1em/1 system-ui, sans-serif; text-transform: none; letter-spacing: -.025em; word-spacing: .035em; }
       #menu-panel[data-mode=start] .actions {
         flex-direction: column;
         width: min(310px, 100%);
         margin: clamp(24px, 7vh, 60px) auto 8px;
         gap: 20px;
       }
-      #menu-panel[data-mode=start] button {
-        --depth: 6px;
+      button {
+        cursor: pointer;
+        padding: 0;
+        --depth: 4px;
         --edge: #172f49;
         --highlight: #526579;
-        min-height: 52px;
         border: 0;
-        border-radius: 0;
         background: #283542;
         color: #c5f7fb;
         box-shadow: inset 0 3px var(--highlight), inset 0 -3px #0002,
                     0 var(--depth) var(--edge), 0 calc(var(--depth) + 3px) #080f18;
-        font: 800 17px/1.1 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        font: 800 15px/1.1 var(--mono);
         text-transform: uppercase;
-        letter-spacing: .1em;
+        letter-spacing: .06em;
       }
-      #menu-panel[data-mode=start] #play {
-        --edge: #2265a1;
+      #menu-panel[data-mode=start] button { --depth: 6px; min-height: 52px; font-size: 17px; letter-spacing: .1em; }
+      button.primary, #keypad button[data-key=confirm] {
+        --edge: var(--blue);
         --highlight: #d7fcff;
-        min-height: 64px;
-        background: #98e9ed;
-        color: #0c202a;
-        font-size: 22px;
+        background: var(--ice);
+        color: var(--ink);
       }
+      #menu-panel[data-mode=start] #play { min-height: 64px; font-size: 22px; }
       #menu-panel[data-mode=start] #play::before {
         content: "";
         display: inline-block;
@@ -160,67 +174,72 @@
       [data-mode=start] .settings,
       #menu-panel:not([data-mode=pause]) :is(h2, .controls) { display: none; }
       [data-mode=settings] .settings { margin-top: 24px; }
-      .panel { width: min(440px, 100%); }
+      .panel { width: min(440px, 100%); outline: none; }
       .panel header { display: flex; align-items: center; gap: 12px; }
       .panel header img { flex: none; }
-      .panel h1 { font-size: 26px; letter-spacing: -.04em; font-weight: 620; margin: 0; }
+      .panel h1 { font-size: 26px; letter-spacing: .03em; font-weight: 800; margin: 0; }
       .panel h2 {
         font-size: 11px;
         font-weight: 650;
         letter-spacing: .12em;
         text-transform: uppercase;
-        color: #a4b2bf;
+        color: var(--ice);
         margin: 22px 0 12px;
       }
       .panel p { color: #b6c4ce; margin: 10px 0 0; font-size: 14px; line-height: 1.55; }
       .panel .actions { display: flex; gap: 10px; margin-top: 24px; }
-      .panel .actions button { flex: 1; min-height: 46px; padding: 8px; font-weight: 600; }
+      .panel .actions button { flex: 1; min-height: 46px; padding: 8px; }
       .controls { display: grid; grid-auto-flow: dense; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; align-items: center; }
       .controls dt { grid-column: 2; justify-self: end; display: flex; gap: 4px; }
       .controls dd { grid-column: 1; margin: 0; }
       .controls kbd {
-        font: 550 12px/22px system-ui, sans-serif;
+        font: 700 12px/22px var(--mono);
         padding: 0 6px;
         min-width: 11px;
         text-align: center;
-        background: #2a3138;
+        background: #283542;
         color: #dce5eb;
         border: 1px solid #444e56;
-        border-radius: 6px;
-        box-shadow: 0 2px 0 #101519;
+        box-shadow: inset 0 1px #526579, 0 2px #080f18;
       }
       .settings { display: grid; gap: 14px; font-size: 14px; }
       .settings label { display: grid; grid-template-columns: 1fr 30% 52px; align-items: center; column-gap: 8px; }
-      .settings output { grid-column: 3; grid-row: 1; text-align: right; color: #98e9ed; font-variant-numeric: tabular-nums; }
-      .settings input { cursor: pointer; margin: 0; accent-color: #98e9ed; }
+      .settings output { grid-column: 3; grid-row: 1; text-align: right; color: var(--ice); font-variant-numeric: tabular-nums; }
+      .settings input { cursor: pointer; margin: 0; accent-color: var(--ice); }
       .settings input[type=range] { height: 20px; appearance: none; background: transparent; grid-column: 2; grid-row: 1; width: 100%; }
-      .settings input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #495660; border-radius: 2px; }
-      .settings input[type=range]::-webkit-slider-thumb { margin-top: -6px; }
+      .settings input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #495660; }
+      .settings input[type=range]::-webkit-slider-thumb {
+        appearance: none; margin-top: -6px; width: 14px; height: 14px;
+        background: var(--ice); box-shadow: 0 3px var(--blue);
+      }
+      .settings input[type=range]::-moz-range-thumb {
+        border: 0; border-radius: 0; width: 14px; height: 14px; background: var(--ice); box-shadow: 0 3px var(--blue);
+      }
       .settings input[type=checkbox] {
         appearance: none;
         grid-column: 3;
         justify-self: end;
         width: 36px;
         height: 21px;
-        border-radius: 12px;
         background: #46505a;
+        box-shadow: inset 0 2px #080f18;
       }
-      .settings input[type=checkbox]::before { content: ""; display: block; width: 15px; height: 15px; margin: 3px; border-radius: 50%; background: white; }
-      .settings input:checked { background: #98e9ed; }
-      .settings input:checked::before { transform: translateX(15px); background: #14252b; }
+      .settings input[type=checkbox]::before { content: ""; display: block; width: 15px; height: 15px; margin: 3px; background: white; }
+      .settings input:checked { background: var(--blue); }
+      .settings input:checked::before { transform: translateX(15px); background: var(--ice); }
       .panel .stat, #menu-time { font-variant-numeric: tabular-nums; }
-      #menu-time { margin-left: auto; color: #98e9ed; }
-      .panel .stat:has(#ending-time) { margin-top: 22px; background: #101519; border: 1px solid #343e45; border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
-      #ending-time { color: #98e9ed; font-size: 30px; font-weight: 550; }
-      .panel .record { color: #98e9ed; }
-      .progress { height: 5px; border-radius: 6px; margin-top: 20px; overflow: hidden; background: #101519; }
-      .progress div { height: 100%; background: #98e9ed; border-radius: inherit; }
+      #menu-time { margin-left: auto; color: var(--ice); }
+      .panel .stat:has(#ending-time) { margin-top: 22px; background: #101519; border: 1px solid #343e45; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
+      #ending-time { color: var(--ice); font-size: 30px; font-weight: 550; }
+      .panel .record { color: var(--ice); }
+      .progress { height: 14px; margin-top: 20px; overflow: hidden; background: #101519; }
+      .progress div { height: 100%; background: repeating-linear-gradient(90deg, var(--ice) 0 12px, transparent 12px 15px); }
       .progress.indeterminate div { width: 34%; }
       @media (prefers-reduced-motion: no-preference) {
         .progress.indeterminate div { animation: loading 1s ease-in-out infinite alternate; }
         @keyframes loading { to { margin-left: 66%; } }
       }
-      #error-details:not(:empty) { padding: 12px; margin-top: 12px; border-radius: 8px; background: #101519; overflow-wrap: anywhere; color: #b6c4ce; font: 12px/1.5 monospace; }
+      #error-details:not(:empty) { padding: 12px; margin-top: 12px; background: #101519; overflow-wrap: anywhere; color: #b6c4ce; font: 12px/1.5 var(--mono); text-transform: none; }
       @media (max-width: 440px) {
         #overlay { padding: 10px; }
         .settings label { grid-template-columns: 1fr auto; row-gap: 6px; }
@@ -230,31 +249,22 @@
       body:has(#overlay:not([hidden])) .crosshair,
       body:has(#overlay:not([hidden])) #interaction-hint,
       body:has(#overlay:not([hidden])) #render-stats { visibility: hidden; }
-      #render-stats[hidden] { display: none; }
+      #render-stats[hidden], body:has(#keypad[open]) #render-stats { display: none; }
       #keypad { width: min(374px, calc(100vw - 24px)); }
       .panel, #keypad {
         box-sizing: border-box;
         padding: clamp(16px, 3vh, 26px);
-        border: 1px solid #485058;
-        border-radius: 20px;
-        background: linear-gradient(155deg, #242b31, #151a1f 65%);
+        border: 2px solid #445769;
+        background: #17212b;
         color: #f3f6f7;
-        font: 500 15px/1.35 system-ui, sans-serif;
-        box-shadow: inset 0 1px #ffffff12, 0 24px 80px #0009;
+        font: 600 15px/1.35 var(--mono);
+        text-transform: uppercase;
+        box-shadow: inset 0 3px #60778a, 0 5px var(--blue), 0 9px #080f18, 0 24px 80px #0009;
       }
       #keypad::backdrop { background: #060c1666; }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
-      #keypad h2 { font-size: 19px; font-weight: 580; letter-spacing: -.025em; margin: 0; outline: none; }
-      .panel button, #keypad button {
-        border: 1px solid transparent;
-        border-radius: 10px;
-        background: #2a3138;
-        color: inherit;
-        cursor: pointer;
-        font: inherit;
-        padding: 0;
-      }
-      #keypad header button { padding: 4px 9px; color: #c1cbd2; border-color: #444e56; font-size: 12px; border-radius: 6px; }
+      #keypad h2 { font-size: 20px; font-weight: 800; letter-spacing: .025em; margin: 0; outline: none; }
+      #keypad header button { padding: 6px 10px; font-size: 12px; }
       .keypad-digits {
         display: grid;
         grid-auto-columns: 1fr;
@@ -264,30 +274,31 @@
       }
       #keypad .keypad-digits button {
         background: #101519;
-        border-color: #343e45;
+        border: 2px solid #343e45;
+        box-shadow: inset 0 3px #080f18;
         padding: 10px 0 8px;
         color: #b6c4ce;
       }
-      #keypad .keypad-digits button.current { border-color: #98e9ed; background: #16344d; color: #8bf3f8; }
+      #keypad .keypad-digits button.current { border-color: var(--ice); background: #16344d; color: #8bf3f8; }
       .keypad-digits small { display: block; font-size: 10px; font-weight: 650; letter-spacing: .12em; }
       #keypad.symbols small { font: 23px/1.1 system-ui, sans-serif; }
-      .keypad-digits span { display: block; font: 500 32px/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: white; }
+      .keypad-digits span { display: block; font: 700 32px/1.25 var(--mono); font-variant-numeric: tabular-nums; color: white; }
       #keypad [role=status] { color: #b1bdc6; text-align: center; font-size: 13px; padding: 14px 0; }
       #keypad.invalid [role=status] { color: #ffa49a; }
       #keypad.invalid .keypad-digits button { border-color: #eb887f; }
-      .keypad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .keypad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
       #keypad .keypad-keys button {
         height: clamp(38px, 7vh, 57px);
         font-size: 22px;
         font-variant-numeric: tabular-nums;
-        box-shadow: inset 0 1px #ffffff10, 0 2px 2px #0003;
       }
+      #keypad button[data-key=erase] svg { display: block; margin: auto; }
       #keypad button[data-key=erase] { color: #c1cbd2; background: #20272e; }
-      .panel button.primary, #keypad button[data-key=confirm] { background: #98e9ed; color: #0c202a; font-size: 15px; font-weight: 650; }
+      #keypad .keypad-keys button[data-key=confirm] { font-size: clamp(12px, 3.5vw, 15px); }
       #keypad button:disabled { opacity: .48; cursor: default; }
-      .panel button:enabled:hover, #keypad button:enabled:hover { filter: brightness(1.2); }
-      .panel button:enabled:active, #keypad button:enabled:active { transform: translateY(1px); filter: brightness(.9); }
-      .panel button:focus-visible, #keypad button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+      button:enabled:hover { filter: brightness(1.2); }
+      button:enabled:active { --depth: 1px; transform: translateY(3px); filter: brightness(.9); }
+      button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
       body:has(#keypad[open]) .crosshair { visibility: hidden; }
     </style>
   </head>
@@ -308,7 +319,7 @@
         <div id="loading-progress" class="progress indeterminate" role="progressbar" aria-label="Nalaganje" aria-valuemin="0" aria-valuemax="100"><div></div></div>
       </section>
 
-      <section id="menu-panel" class="panel" aria-labelledby="menu-title" hidden>
+      <section id="menu-panel" tabindex="-1" class="panel" aria-labelledby="menu-title" hidden>
         <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="menu-title">Cube Lab</h1><span id="menu-time" hidden><strong></strong></span></header>
         <h2>Upravljanje</h2>
         <dl class="controls">
@@ -344,7 +355,7 @@
         <div class="actions"><button id="play-again" class="primary">Igraj znova</button></div>
       </section>
 
-      <section id="error-panel" class="panel" aria-labelledby="error-title" role="alert" hidden>
+      <section id="error-panel" tabindex="-1" class="panel" aria-labelledby="error-title" role="alert" hidden>
         <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="error-title">Prišlo je do napake</h1></header>
         <p id="error-message"></p>
         <div id="error-details"></div>
@@ -373,7 +384,11 @@
         <button data-key="7">7</button>
         <button data-key="8">8</button>
         <button data-key="9">9</button>
-        <button data-key="erase" aria-label="Izbriši zadnjo števko">⌫</button>
+        <button data-key="erase" aria-label="Izbriši zadnjo števko">
+          <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M1.5 9 8 1.5H24.5V16.5H8Z M12 5.5 19 12.5 M19 5.5 12 12.5"/>
+          </svg>
+        </button>
         <button data-key="0">0</button>
         <button data-key="confirm" disabled>Potrdi</button>
       </div>

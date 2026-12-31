@@ -112,7 +112,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
             menuTime.hidden = !paused;
             menuTime.querySelector("strong")!.textContent = formatTime(elapsed);
             pointerNote.hidden = true;
-            if (paused) play.focus({ preventScroll: true });
+            if (paused) panels.menu.focus({ preventScroll: true });
         },
 
         // Shown when the browser refuses to capture the mouse (e.g. right after Esc).
@@ -136,7 +136,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
                 strong.textContent = formatTime(best);
                 bestLine.append(strong);
             }
-            playAgain.focus({ preventScroll: true });
+            panels.ending.focus({ preventScroll: true });
         },
 
         showError(error: unknown) {
@@ -147,7 +147,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
             element("error-message").textContent = message;
             const details = error instanceof Error ? error.message : String(error);
             element("error-details").textContent = details === message ? "" : details;
-            element("reload").focus();
+            panels.error.focus();
         },
 
         hide() {
