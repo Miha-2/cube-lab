@@ -49,6 +49,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     const sensitivityValue = element<HTMLOutputElement>("sensitivity-value");
     const fov = element<HTMLInputElement>("fov");
     const fovValue = element<HTMLOutputElement>("fov-value");
+    const sound = element<HTMLInputElement>("sound");
     const showStats = element<HTMLInputElement>("show-stats");
     for (const [input, limits] of [[sensitivity, settingLimits.sensitivity], [fov, settingLimits.fov]] as const) {
         input.min = String(limits.min);
@@ -60,18 +61,20 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
         sensitivityValue.value = `${settings.sensitivity.toFixed(2).replace(".", ",")}×`;
         fov.value = String(settings.fov);
         fovValue.value = `${settings.fov}°`;
+        sound.checked = settings.sound;
         showStats.checked = settings.showStats;
     }
     function update() {
         settings = {
             sensitivity: Number(sensitivity.value),
             fov: Number(fov.value),
+            sound: sound.checked,
             showStats: showStats.checked,
         };
         renderSettings();
         onSettingsChange(settings);
     }
-    for (const input of [sensitivity, fov, showStats]) input.addEventListener("input", update);
+    for (const input of [sensitivity, fov, sound, showStats]) input.addEventListener("input", update);
     renderSettings();
 
     element<HTMLButtonElement>("reload").addEventListener("click", () => location.reload());

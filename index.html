@@ -28,76 +28,8 @@
         display: block;
       }
 
-      #render-stats {
-        position: fixed;
-        right: 14px;
-        bottom: 12px;
-        display: flex;
-        gap: 12px;
-        color: #c5d6e0;
-        background: #101923d9;
-        border-left: 3px solid var(--blue);
-        text-transform: uppercase;
-        padding: 5px 8px;
-        font: 600 12px var(--mono);
-        font-variant-numeric: tabular-nums;
-        text-shadow: 0 1px 3px #000;
-        pointer-events: none;
-        user-select: none;
-      }
-
-      #fps { color: var(--ice); }
-
-      .crosshair {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        display: grid;
-        place-items: center;
-        pointer-events: none;
-        filter: drop-shadow(0 0 1px black);
-      }
-
-      .crosshair::before,
-      .crosshair::after {
-        content: "";
-        grid-area: 1 / 1;
-        background: var(--ice);
-      }
-
-      .crosshair::before {
-        width: 14px;
-        height: 2px;
-      }
-
-      .crosshair::after {
-        width: 2px;
-        height: 14px;
-      }
-
-      .interaction-hint {
-        position: fixed;
-        transform: translate(-50%, calc(-100% - 8px));
-        padding: 6px 10px;
-        background: #101923ed;
-        box-shadow: 0 3px var(--blue);
-        text-transform: uppercase;
-        color: white;
-        font: 700 14px/1.4 var(--mono);
-        pointer-events: none;
-      }
-
-      .interaction-hint kbd {
-        display: inline-block;
-        margin-right: 5px;
-        padding: 0 5px;
-        background: var(--ice);
-        color: var(--ink);
-        box-shadow: 0 2px var(--blue);
-        font: inherit;
-        font-weight: 700;
-      }
+      #hud { position: fixed; inset: 0; pointer-events: none; }
+      body:has(#overlay:not([hidden]), #keypad[open]) #hud { visibility: hidden; }
 
       #overlay {
         position: fixed;
@@ -247,10 +179,6 @@
         .settings input[type=range] { grid-row: 2; grid-column: 1 / -1; }
         .settings output, .settings input[type=checkbox] { grid-column: 2; }
       }
-      body:has(#overlay:not([hidden])) .crosshair,
-      body:has(#overlay:not([hidden])) #interaction-hint,
-      body:has(#overlay:not([hidden])) #render-stats { visibility: hidden; }
-      #render-stats[hidden], body:has(#keypad[open]) #render-stats { display: none; }
       #keypad { width: min(374px, calc(100vw - 24px)); }
       .panel, #keypad {
         box-sizing: border-box;
@@ -300,19 +228,11 @@
       button:enabled:hover { filter: brightness(1.2); }
       button:enabled:active { --depth: 1px; transform: translateY(3px); filter: brightness(.9); }
       button:focus-visible, input:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
-      body:has(#keypad[open]) .crosshair { visibility: hidden; }
     </style>
   </head>
   <body>
     <canvas id="canvas"></canvas>
-    <div id="render-stats">
-      <span id="post-processing" role="status"></span>
-      <span id="fps">– FPS</span>
-    </div>
-    <div class="crosshair" aria-hidden="true"></div>
-    <div id="interaction-hint" class="interaction-hint" hidden>
-      <kbd>E</kbd> <span id="interaction-action">Poberi</span>
-    </div>
+    <canvas id="hud" aria-label="Čas, hitri pomik in navodila za interakcijo"></canvas>
     <div id="overlay" data-screen="loading">
       <section id="loading-panel" class="panel" aria-labelledby="loading-title" aria-busy="true">
         <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="loading-title">Cube Lab</h1></header>
@@ -326,6 +246,8 @@
         <dl class="controls">
           <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Premikanje</dd>
           <dt><kbd>Miška</kbd></dt><dd>Pogled</dd>
+          <dt><kbd>Shift</kbd></dt><dd>Šprint</dd>
+          <dt><kbd>Q</kbd></dt><dd>Hitri pomik</dd>
           <dt><kbd>Preslednica</kbd></dt><dd>Skok</dd>
           <dt><kbd>E</kbd></dt><dd>Uporabi predmet</dd>
           <dt><kbd>Esc</kbd></dt><dd>Premor</dd>
@@ -337,6 +259,7 @@
             <input id="sensitivity" type="range"></label>
           <label>Vidno polje <output id="fov-value"></output>
             <input id="fov" type="range"></label>
+          <label>Zvočni učinki <input id="sound" type="checkbox"></label>
           <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
         </div>
         <div class="actions">

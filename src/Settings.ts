@@ -6,12 +6,14 @@ export type Settings = {
     sensitivity: number;
     // Vertical field of view in degrees.
     fov: number;
+    sound: boolean;
     showStats: boolean;
 };
 
 export const defaultSettings: Readonly<Settings> = {
     sensitivity: 1,
     fov: 65,
+    sound: true,
     showStats: true,
 };
 
@@ -54,6 +56,7 @@ export function loadSettings(): Settings {
     return {
         sensitivity: clamp(stored.sensitivity, settingLimits.sensitivity, defaultSettings.sensitivity),
         fov: clamp(stored.fov, settingLimits.fov, defaultSettings.fov),
+        sound: typeof stored.sound === "boolean" ? stored.sound : defaultSettings.sound,
         showStats: typeof stored.showStats === "boolean" ? stored.showStats : defaultSettings.showStats,
     };
 }

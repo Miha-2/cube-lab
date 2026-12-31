@@ -1,3 +1,4 @@
+import { playSound } from "../Sound.ts";
 import { quat, vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Lever } from "../components/Lever.ts";
@@ -64,7 +65,10 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
             targets.set(scene, transform);
         }
     }
-    if (selected && interact) setSignalActive(scene, selected.id, !selected.active);
+    if (selected && interact) {
+        setSignalActive(scene, selected.id, !selected.active);
+        playSound("switch");
+    }
     for (const entity of scene.getEntitiesByComponent(Lever)) {
         const signal = entity.parent?.getComponent(SignalState);
         const lever = entity.getComponent(Lever)!;

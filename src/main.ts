@@ -10,7 +10,9 @@ import { Transform } from "./components/Transform.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { createStarterScene } from "./StarterScene.ts";
 import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
-import { initializeCameraControls, reachedExit, setGameInputPaused, setLookSettings, updateGame } from "./systems/GameSystem.ts";
+import { createHud, type Prompt } from "./Hud.ts";
+import { enableSound, playSound } from "./Sound.ts";
+import { dashCharge, initializeCameraControls, reachedExit, setGameInputPaused, setLookSettings, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
@@ -95,7 +97,7 @@ async function start() {
     overlay.showLoading("Nalagam laboratorij …");
     const scene = await loadScene();
 
-    const canvas = document.querySelector("canvas");
+    const canvas = document.querySelector<HTMLCanvasElement>("#canvas");
     if (!canvas) throw Error("Could not find a canvas!");
     overlay.showLoading("Pripravljam prizor …");
     const renderState = new RenderState(device, canvas);
@@ -115,16 +117,16 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     const cameraTransform = cameraEntity?.getComponent(Transform);
     if (!camera || !cameraTransform) throw Error("The scene has no camera.");
 
-    const renderStats = document.getElementById("render-stats")!;
-    const postProcessingHint = document.getElementById("post-processing")!;
-    const fpsHint = document.getElementById("fps")!;
+    const drawHud = createHud(document.querySelector<HTMLCanvasElement>("#hud")!);
+    let fps = "– FPS";
+    let stats = "";
+    let prompt: Prompt | undefined;
 
     let redraw = true;
     applySettings = () => {
         redraw = true;
         setLookSettings(settings.sensitivity);
         camera.fovy = settings.fov * Math.PI / 180;
-        renderStats.hidden = !settings.showStats;
     };
 
     function resize() {
@@ -148,7 +150,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     function resetFPS() {
         sampleStart = undefined;
         frameCount = 0;
-        fpsHint.textContent = "– FPS";
+        fps = "– FPS";
     }
 
     function updateFPS(timestamp: number) {
@@ -159,14 +161,14 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         frameCount++;
         const elapsed = timestamp - sampleStart;
         if (elapsed < 500) return;
-        fpsHint.textContent = `${Math.round(frameCount * 1000 / elapsed)} FPS`;
+        fps = `${Math.round(frameCount * 1000 / elapsed)} FPS`;
         sampleStart = timestamp;
         frameCount = 0;
     }
 
     function updatePostProcessingHint() {
         const aa = renderState.antiAliasing === "MSAA" ? "4× MSAA" : renderState.antiAliasing;
-        postProcessingHint.textContent = renderState.postProcessing
+        stats = renderState.postProcessing
             ? `[P] Post-processing: ON   [F] AA: ${aa}`
             : "[P] Post-processing: OFF";
     }
@@ -198,6 +200,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     let lastKeypadOpen = -Infinity;
 
     function capturePointer() {
+        enableSound(settings.sound);
         // Requesting the lock must happen inside the click; the change event then resumes play.
         try {
             const request = canvas.requestPointerLock();
@@ -235,6 +238,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     });
     function finish() {
         state = "ended";
+        playSound("accept");
         setGameInputPaused(true);
         if (document.pointerLockElement) document.exitPointerLock();
         const previousBest = loadBestTime();
@@ -243,8 +247,6 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     }
 
     // Interaction prompt above the targeted object.
-    const interactionHint = document.getElementById("interaction-hint")!;
-    const interactionAction = document.getElementById("interaction-action")!;
     const exitTrigger = scene.getEntityByName("R09_ExitTrigger")?.getComponent(Transform);
     const exitBounds = exitTrigger && getWorldBoxBounds(exitTrigger);
     if (!exitBounds) throw Error("The map is missing its R09_ExitTrigger.");
@@ -256,12 +258,11 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         keypad: "Vnesi kodo"
     };
 
-    function updateInteractionHint(action: ReturnType<typeof updateGame>) {
+    function getInteractionPrompt(action: ReturnType<typeof updateGame>) {
         const collider = getLeverInteractionTarget(scene) ?? getCubeInteractionTarget(scene);
         const bounds = action === "keypad" ? getKeypadInteractionTarget(scene)?.bounds : collider && getWorldBoxBounds(collider);
         const view = cameraTransform!.viewMatrix;
         if (!action || action === "openKeypad" || !bounds || !view) {
-            interactionHint.hidden = true;
             return;
         }
 
@@ -288,20 +289,18 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
 
         const center = (left + right) / 2;
         if (!Number.isFinite(center) || Math.abs(center) > 1 || Math.abs(top) > 1) {
-            interactionHint.hidden = true;
             return;
         }
 
-        const rect = renderState.canvas.getBoundingClientRect();
-        interactionHint.style.left = `${rect.left + (center + 1) * rect.width / 2}px`;
-        interactionHint.style.top = `${rect.top + (1 - top) * rect.height / 2}px`;
-        if (interactionAction.textContent !== actionLabels[action]) interactionAction.textContent = actionLabels[action];
-        interactionHint.hidden = false;
+        return {
+            x: Math.round((center + 1) * canvas.clientWidth / 2),
+            y: Math.round((1 - top) * canvas.clientHeight / 2),
+            text: actionLabels[action]
+        };
     }
 
     function step(dt: number, now: number) {
         if (state !== "playing") {
-            interactionHint.hidden = true;
             return;
         }
         elapsed += dt;
@@ -324,7 +323,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             finish();
             return;
         }
-        updateInteractionHint(action);
+        prompt = getInteractionPrompt(action);
     }
 
     document.addEventListener("visibilitychange", () => {
@@ -348,9 +347,12 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             // The keypad edits model transforms while the simulation is paused.
             computeTransforms(scene);
             computeSkins(scene);
-            updateBuffers(renderState, scene);
+            updateBuffers(renderState, scene, elapsed);
             render(renderState, scene);
-            if (state === "playing" && !keypad.isOpen) updateFPS(timestamp);
+            if (state === "playing" && !keypad.isOpen) {
+                updateFPS(timestamp);
+                drawHud(elapsed, dashCharge(), prompt, settings.showStats ? stats : "", fps);
+            }
         } catch (error) {
             fail(error);
             return;

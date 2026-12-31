@@ -1,3 +1,4 @@
+import { playSound } from "./Sound.ts";
 import type { Scene } from "./Scene.ts";
 import { setGameInputPaused } from "./systems/GameSystem.ts";
 import { getKeypadInteractionTarget, submitKeypadCode } from "./systems/HubSystem.ts";
@@ -55,8 +56,10 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
         if (key === "confirm") {
             if (confirm.disabled) return;
             if (submitKeypadCode(scene, digits.join(""))) {
+                playSound("accept");
                 close();
             } else {
+                playSound("reject");
                 digits.fill("");
                 part = 0;
                 display("Napačna koda. Poskusi znova.");
@@ -72,6 +75,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             display();
         } else if (/^[0-9]$/.test(key)) {
             if (digits[part].length === width) digits[part] = "";
+            playSound("key");
             digits[part] += key;
             if (digits[part].length === width) {
                 const next = digits.findIndex(value => value.length < width);

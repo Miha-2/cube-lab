@@ -1,3 +1,4 @@
+import { playSound } from "../Sound.ts";
 import { vec3 } from "gl-matrix";
 import { Transform } from "../components/Transform.ts";
 import type { Scene } from "../Scene.ts";
@@ -13,6 +14,19 @@ import { bridgeShift, pitRespawn, updateBridges } from "./BridgeSystem.ts";
 import { updateKeypadTarget } from "./HubSystem.ts";
 
 const cameraSpeed = 7;
+const sprintSpeed = 10.5;
+const dashSpeed = 16;
+const dashDuration = 0.15;
+const dashCooldown = 1.5;
+let dashRequested = false;
+let dashTime = 0;
+let recharge = 0;
+const dashDirection = vec3.create();
+
+export function dashCharge() {
+    return 1 - recharge / dashCooldown;
+}
+
 const maxStepHeight = 0.12;
 const maxWalkableSlope = Math.PI / 6;
 const slideSpeed = 3;
@@ -55,12 +69,15 @@ export function setGameInputPaused(paused: boolean) {
 window.addEventListener("keydown", (event) => {
     if (inputPaused) return;
     heldKeys.add(event.code);
+    if (event.code === "KeyQ" && !event.repeat && !event.metaKey && !event.ctrlKey) dashRequested = true;
     if (event.code === "Space" && !event.repeat) jumpRequested = true;
     if (event.code === "KeyE" && !event.repeat) interactRequested = true;
 });
 window.addEventListener("keyup", (event) => heldKeys.delete(event.code));
 function resetInput() {
     heldKeys.clear();
+    dashRequested = false;
+    dashTime = 0;
     jumpRequested = false;
     interactRequested = false;
     clearMouseMovement();
@@ -156,20 +173,41 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     vec3.normalize(forward, forward);
     const right: vec3 = [-forward[2], 0, forward[0]];
 
-    const step = cameraSpeed * dt;
+    const direction = vec3.scale(vec3.create(), forward, forwardInput);
+    vec3.scaleAndAdd(direction, direction, right, rightInput);
+    vec3.normalize(direction, direction);
+    const sprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
+    // Split fast moves into short collision checks. Apply the moving deck shift just once.
+    const count = sprint || dashRequested || dashTime > 0 ? Math.ceil(dt * 60) : 1;
+    const shift = bridgeShift(scene, transform.location, playerHalfWidth, playerEyeHeight, playerHalfWidth);
+    for (let i = 0; i < count; i++) {
+        movePlayer(scene, transform, dt / count, direction, forward, sprint, i === 0 ? shift : 0);
+    }
+}
+
+function movePlayer(scene: Scene, transform: Transform, dt: number, direction: vec3, forward: vec3, sprint: boolean, shift: number) {
     const location = transform.location;
-    const next = vec3.scaleAndAdd([0, 0, 0], location, forward, forwardInput * step);
-    vec3.scaleAndAdd(next, next, right, rightInput * step);
-
-    next[0] += bridgeShift(scene, location, playerHalfWidth, playerEyeHeight, playerHalfWidth);
-
-    // A held cube can block movement, but cannot support the player's feet.
     const heldCollider = getHeldCubeCollider(scene);
-    // Include room for sliding and stepping past the planned displacement.
-    const reach = vec3.distance(location, next) + 1.5;
+    const reach = dashSpeed * dt + Math.abs(shift) + 1.5;
     const boxes = getPlayerBoxContacts(scene, location, playerEyeHeight, playerHalfWidth, headClearance, heldCollider, reach);
     const slopeLimit = maxWalkableSlope + 1e-6;
     const grounded = boxes.some(({ supportSlope }) => supportSlope !== undefined && Math.abs(supportSlope) <= slopeLimit);
+    const canBoost = grounded && verticalVelocity === 0 && !jumpRequested;
+    if (!canBoost) dashTime = 0;
+    if (dashRequested && canBoost && recharge === 0) {
+        vec3.copy(dashDirection, vec3.squaredLength(direction) ? direction : forward);
+        dashTime = dashDuration;
+        recharge = dashCooldown;
+        playSound("dash");
+    }
+    dashRequested = false;
+    recharge = recharge <= dt + 1e-8 ? 0 : recharge - dt;
+    const burst = Math.min(dt, dashTime);
+    dashTime -= burst;
+    const speed = canBoost && sprint ? sprintSpeed : cameraSpeed;
+    const next = vec3.scaleAndAdd([0, 0, 0], location, dashDirection, burst * dashSpeed);
+    vec3.scaleAndAdd(next, next, direction, (dt - burst) * speed);
+    next[0] += shift;
     const steepBox = boxes.find(({ supportSlope }) => supportSlope !== undefined && Math.abs(supportSlope) > slopeLimit);
     if (!grounded && steepBox?.supportSlope !== undefined) {
         // Follow the steep face downhill using its local Z direction in world space.
@@ -191,6 +229,7 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     }
     const checkpoint = pitRespawn(scene, [next[0], next[1] - playerEyeHeight, next[2]]);
     if (checkpoint) {
+        dashTime = 0;
         releaseHeldCube(scene);
         vec3.copy(next, checkpoint);
         next[1] += playerEyeHeight;

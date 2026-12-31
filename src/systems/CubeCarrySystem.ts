@@ -1,3 +1,4 @@
+import { playSound } from "../Sound.ts";
 import { mat3, mat4, vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Carryable } from "../components/Carryable.ts";
@@ -76,6 +77,7 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
         }
     }
     if (interact) {
+        if (state.held || candidate) playSound(state.held ? "drop" : "pickup");
         state.held = state.held ? undefined : candidate;
         if (state.held) state.held.getComponent(Carryable)!.fallSpeed = 0;
     }

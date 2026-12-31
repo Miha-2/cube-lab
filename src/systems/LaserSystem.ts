@@ -1,9 +1,15 @@
+import { playSound } from "../Sound.ts";
 import { vec3 } from "gl-matrix";
 import { SignalState } from "../components/SignalState.ts";
 import { Transform } from "../components/Transform.ts";
 import type { GlTF } from "../parsers/GLTFData.ts";
 import type { Scene } from "../Scene.ts";
 import { getBoxHitDistance, getMeshBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
+
+// Local half-length stays constant while the beam transform shrinks at a hit.
+export class LaserBeam {
+    constructor(readonly halfLength: number) {}
+}
 
 type Laser = {
     transform: Transform;
@@ -32,6 +38,7 @@ export function initializeLasers(scene: Scene, map: GlTF) {
         const direction = vec3.transformQuat(vec3.create(), [1, 0, 0], transform.rotation);
         const size = vec3.subtract(vec3.create(), bounds.max, bounds.min);
         const length = Math.max(size[0], size[2]);
+        beam.addComponent(new LaserBeam(length / (2 * transform.scale[0])));
         const start = vec3.scaleAndAdd(vec3.create(), center, direction, -length / 2);
         beams.push({ transform, signal, center, direction, start, length, scale: transform.scale[0], visible: length });
     }
@@ -51,6 +58,7 @@ export function updateLasers(scene: Scene, cubes: BoxBounds[]) {
             }
             visible = getBoxHitDistance(start, direction, cube, visible) ?? visible;
         }
+        if (signal.active !== (visible < length)) playSound("switch");
         signal.active = visible < length;
         if (visible === beam.visible) continue;
         beam.visible = visible;

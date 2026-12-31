@@ -41,7 +41,7 @@ function _createTransformBuffers(state: RenderState, entity: Entity) {
     }
 
     transform.uniformBuffer = state.device.createBuffer({
-        size: (2 * 16 + 4) * Float32Array.BYTES_PER_ELEMENT, // Model, normal matrix and local clip plane
+        size: (2 * 16 + 8) * Float32Array.BYTES_PER_ELEMENT, // Model, normal matrix, clip plane and beam extent
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM
     });
 }

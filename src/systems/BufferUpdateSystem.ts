@@ -1,3 +1,4 @@
+import { LaserBeam } from "./LaserSystem.ts";
 import { mat4 } from "gl-matrix";
 import { Camera } from "../components/Camera.ts";
 import { Transform } from "../components/Transform.ts";
@@ -12,12 +13,12 @@ import { SignalIndicator } from "../components/SignalIndicator.ts";
 
 const normalMatrix = mat4.create();
 const inverseView = new Float32Array(16);
-const cameraPosition = inverseView.subarray(12, 16);
+const cameraPosition = inverseView.subarray(12, 15);
 const cameraData = new Float32Array(2 * 16 + 4);
 const emissionAndReflection = new Float32Array(4);
 const uploadedTransforms = new WeakMap<GPUBuffer, mat4>();
 
-export function _writeCameraBuffer(state: RenderState, entity: Entity) {
+export function _writeCameraBuffer(state: RenderState, entity: Entity, seconds = 0) {
     const camera = entity.getComponent(Camera);
     const transform = entity.getComponent(Transform);
 
@@ -35,6 +36,7 @@ export function _writeCameraBuffer(state: RenderState, entity: Entity) {
         cameraData.set(viewMatrix, 0);
         cameraData.set(camera.perspectiveProjection, 16);
         cameraData.set(cameraPosition, 32);
+        cameraData[35] = seconds;
         state.device.queue.writeBuffer(camera.cameraBuffer, 0, cameraData);
     } else {
         console.warn("Camera buffer was not initialized! Ignoring...");
@@ -60,6 +62,8 @@ export function _writeTransformBuffer(state: RenderState, entity: Entity) {
         }
         state.device.queue.writeBuffer(buffer, 0, modelMatrix);
         state.device.queue.writeBuffer(buffer, 64, normalMatrix);
+        const beam = entity.getComponent(LaserBeam);
+        if (beam && !uploaded) state.device.queue.writeBuffer(buffer, 144, new Float32Array([beam.halfLength]));
         const panel = entity.getComponent(SlidingDoor);
         if (panel) state.device.queue.writeBuffer(buffer, 128, panel.clipPlane(transform.location[0]));
         if (uploaded) mat4.copy(uploaded, modelMatrix);
@@ -131,7 +135,7 @@ export function _writeMaterialBuffer(state: RenderState, entity: Entity) {
 // written by default.
 // state: the render state
 // scene: the current scene
-export function updateBuffers(state: RenderState, scene: Scene) {
+export function updateBuffers(state: RenderState, scene: Scene, seconds = 0) {
     // We only update buffers that likely change every frame.
     // Change if your buffer update requirements are different.
     for (const entity of scene.entities) {
@@ -145,7 +149,7 @@ export function updateBuffers(state: RenderState, scene: Scene) {
             _writeMaterialBuffer(state, entity);
             indicator.dirty = false;
         }
-        _writeCameraBuffer(state, entity);
+        _writeCameraBuffer(state, entity, seconds);
         _writeTransformBuffer(state, entity);
         _writeSkinBuffer(state, entity);
     }

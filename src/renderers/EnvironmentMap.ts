@@ -67,7 +67,6 @@ export function captureEnvironment(
     projection[0] *= -1;
     const camera = new Float32Array(36);
     camera.set(projection, 16);
-    camera[35] = 1;
     for (let layer = 0; layer < environment.texture.depthOrArrayLayers; layer++) {
         const { min, max } = environment.probes[Math.floor(layer / faces.length)];
         const position = vec3.lerp(vec3.create(), min, max, 0.5);

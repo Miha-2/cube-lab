@@ -1,3 +1,4 @@
+import { playSound } from "../Sound.ts";
 import { Carryable } from "../components/Carryable.ts";
 import { PressurePlate } from "../components/PressurePlate.ts";
 import { SlidingDoor } from "../components/SlidingDoor.ts";
@@ -33,6 +34,7 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
             const signal = owner.getComponent(SignalState);
             if (signal) {
                 if (signal.source) throw Error(`Pressure plate ${signal.id} must be a signal source`);
+                if (active !== signal.active) playSound("switch");
                 signal.active = active;
                 break;
             }

@@ -70,18 +70,21 @@ struct VertexOutput {
     @location(2) worldNormal: vec3f,
     @location(3) clipDistance: f32,
     @location(4) worldTangent: vec3f,
+    @location(5) beamDistance: f32,
 }
 
 struct Camera {
     view: mat4x4f,
     projection: mat4x4f,
-    worldPosition: vec4f,
+    worldPosition: vec3f,
+    seconds: f32,
 }
 
 struct Model {
     matrix: mat4x4f,
     normalMatrix: mat4x4f,
     clipPlane: vec4f,
+    beamHalfLength: f32,
 }
 
 struct Light {
@@ -117,6 +120,11 @@ fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, tangent: vec3f, uv
     var output: VertexOutput;
     output.position = camera.projection * camera.view * worldPosition;
     output.uv = uv;
+    output.beamDistance = -1.0;
+    if (model.beamHalfLength > 0.0) {
+        // Measure from the emitter in metres, even when a cube shortens the beam.
+        output.beamDistance = max(0.0, localPosition.x + model.beamHalfLength) * length(model.matrix[0].xyz);
+    }
     output.clipDistance = dot(model.clipPlane, localPosition);
     output.worldPosition = worldPosition.xyz;
     output.worldTangent = (model.matrix * vec4f(tangent, 0.0)).xyz;
@@ -232,7 +240,13 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         let radiance = light.colorInvRangeSquared.rgb * (light.vectorIntensity.w * attenuation);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
-    var color = base.rgb * 0.05 + direct * 0.22 + material.emission * 1.1;
+    var emission = material.emission;
+    if (input.beamDistance >= 0.0) {
+        let phase = fract(input.beamDistance / 1.8 - camera.seconds * 1.25);
+        let pulse = 1.0 - smoothstep(0.0, 0.16, abs(phase - 0.5));
+        emission = mix(emission * 0.9, vec3f(6.0, 3.4, 3.0), pulse);
+    }
+    var color = base.rgb * 0.05 + direct * 0.22 + emission * 1.1;
     if (material.environmentStrength > 0.0) {
         let direction = reflect(-viewDirection, normal);
         let room = reflectionRoom(input.worldPosition.xz);
@@ -251,7 +265,7 @@ fn shade(input: VertexOutput) -> FragmentOutput {
     // Leave nearby controls clear and fade distant emissive halos with their surfaces.
     let fog = 0.42 * smoothstep(4.0, 24.0, length(toCamera));
     let mist = mix(color, vec3f(0.065, 0.105, 0.15), fog);
-    return FragmentOutput(vec4f(mist, base.a), vec4f(material.emission * (1.0 - fog), 1.0));
+    return FragmentOutput(vec4f(mist, base.a), vec4f(emission * (1.0 - fog), 1.0));
 }
 
 @fragment
