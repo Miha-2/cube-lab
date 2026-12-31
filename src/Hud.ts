@@ -34,14 +34,14 @@ export function createHud(canvas: HTMLCanvasElement) {
         const timerWidth = 22 + Math.ceil(ctx.measureText(time + magnification).width);
         if (time || magnification) {
             ctx.fillStyle = panel;
-            ctx.fillRect(14, h - 42, timerWidth, 30);
+            ctx.fillRect(14, 12, timerWidth, 30);
             ctx.fillStyle = blue;
-            ctx.fillRect(14, h - 42, 3, 30);
+            ctx.fillRect(14, 12, 3, 30);
             ctx.fillStyle = "white";
-            ctx.fillText(time, 25, h - 26);
+            ctx.fillText(time, 25, 28);
             if (magnification) {
                 ctx.fillStyle = ice;
-                ctx.fillText(magnification, 25 + ctx.measureText(time).width, h - 26);
+                ctx.fillText(magnification, 25 + ctx.measureText(time).width, 28);
             }
         }
 
@@ -65,7 +65,7 @@ export function createHud(canvas: HTMLCanvasElement) {
         if (fps) {
             ctx.font = "bold 12px " + mono;
             const width = Math.ceil(ctx.measureText(fps).width) + 20;
-            const x = w - width - 14, y = x < timerWidth + 26 ? h - 74 : h - 38;
+            const x = w - width - 14, y = (time || magnification) && x < timerWidth + 26 ? 48 : 12;
             ctx.fillStyle = panel;
             ctx.fillRect(x, y, width, 26);
             ctx.fillStyle = blue;
