@@ -113,9 +113,47 @@
       [data-mode=start] header { justify-content: center; gap: .18em; font-size: min(11vw, 112px, 22vh); }
       [data-mode=start] header img { width: .84em; height: .84em; }
       #menu-panel[data-mode=start] h1 { font-size: inherit; line-height: 1; letter-spacing: -.025em; word-spacing: .035em; font-weight: 700; }
-      #menu-panel[data-mode=start] .actions { flex-direction: column; width: min(300px, 100%); margin: clamp(24px, 7vh, 60px) auto 0; gap: 12px; }
-      #menu-panel[data-mode=start] button { min-height: 50px; border: 1px solid #485058; }
-      #menu-panel[data-mode=start] #play { min-height: 64px; font-size: 21px; border: none; }
+      #menu-panel[data-mode=start] .actions {
+        flex-direction: column;
+        width: min(310px, 100%);
+        margin: clamp(24px, 7vh, 60px) auto 8px;
+        gap: 20px;
+      }
+      #menu-panel[data-mode=start] button {
+        --depth: 6px;
+        --edge: #172f49;
+        --highlight: #526579;
+        min-height: 52px;
+        border: 0;
+        border-radius: 0;
+        background: #283542;
+        color: #c5f7fb;
+        box-shadow: inset 0 3px var(--highlight), inset 0 -3px #0002,
+                    0 var(--depth) var(--edge), 0 calc(var(--depth) + 3px) #080f18;
+        font: 800 17px/1.1 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        text-transform: uppercase;
+        letter-spacing: .1em;
+      }
+      #menu-panel[data-mode=start] #play {
+        --edge: #2265a1;
+        --highlight: #d7fcff;
+        min-height: 64px;
+        background: #98e9ed;
+        color: #0c202a;
+        font-size: 22px;
+      }
+      #menu-panel[data-mode=start] #play::before {
+        content: "";
+        display: inline-block;
+        width: 14px;
+        height: 18px;
+        margin-right: 14px;
+        vertical-align: -1px;
+        background: currentColor;
+        clip-path: polygon(0 0,25% 0,25% 12%,50% 12%,50% 25%,75% 25%,75% 38%,100% 38%,100% 62%,75% 62%,75% 75%,50% 75%,50% 88%,25% 88%,25% 100%,0 100%);
+      }
+      #menu-panel[data-mode=start] button:active { --depth: 1px; transform: translateY(5px); }
+      #menu-panel[data-mode=start] button:focus-visible { outline-offset: 7px; }
       #menu-panel:not([data-mode=start]) #settings-button,
       #menu-panel:not([data-mode=settings]) #back,
       [data-mode=settings] #play,
@@ -204,16 +242,7 @@
         font: 500 15px/1.35 system-ui, sans-serif;
         box-shadow: inset 0 1px #ffffff12, 0 24px 80px #0009;
       }
-      body:has(#keypad[open]) { background: #0c1116; }
-      #keypad::backdrop { background: transparent; }
-      @media (min-width: 700px) {
-        body:has(#keypad[open]) canvas { width: calc(96vw - min(374px, 36vw)); }
-        #keypad { margin-right: 2vw; width: min(374px, 36vw); }
-      }
-      @media (max-width: 699px) {
-        body:has(#keypad[open]) canvas { height: 52vh; }
-        #keypad { margin-bottom: 8px; max-height: 46vh; overflow-y: auto; }
-      }
+      #keypad::backdrop { background: #060c1666; }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
       #keypad h2 { font-size: 19px; font-weight: 580; letter-spacing: -.025em; margin: 0; outline: none; }
       .panel button, #keypad button {
@@ -239,7 +268,7 @@
         padding: 10px 0 8px;
         color: #b6c4ce;
       }
-      #keypad .keypad-digits button.current { border-color: #80e5eb; background: #14252b; color: #8bf3f8; }
+      #keypad .keypad-digits button.current { border-color: #98e9ed; background: #16344d; color: #8bf3f8; }
       .keypad-digits small { display: block; font-size: 10px; font-weight: 650; letter-spacing: .12em; }
       #keypad.symbols small { font: 23px/1.1 system-ui, sans-serif; }
       .keypad-digits span { display: block; font: 500 32px/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: white; }

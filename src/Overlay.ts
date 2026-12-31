@@ -112,7 +112,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
             menuTime.hidden = !paused;
             menuTime.querySelector("strong")!.textContent = formatTime(elapsed);
             pointerNote.hidden = true;
-            play.focus({ preventScroll: true });
+            if (paused) play.focus({ preventScroll: true });
         },
 
         // Shown when the browser refuses to capture the mouse (e.g. right after Esc).
