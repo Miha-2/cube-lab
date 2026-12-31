@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cube Lab</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./cube.svg">
     <style>
       body {
         width: 100vw;
@@ -97,7 +98,6 @@
       }
       #overlay[hidden] { display: none; }
       #overlay:is([data-screen=loading], [data-screen=error]) { background: #0c1116; }
-      .brand-mark { position: absolute; }
       #overlay:has([data-mode=start]:not([hidden])) {
         background: linear-gradient(#060b1052, #060b10ab);
         backdrop-filter: blur(3px);
@@ -111,7 +111,7 @@
         text-align: center;
       }
       [data-mode=start] header { justify-content: center; gap: .18em; font-size: min(11vw, 112px, 22vh); }
-      [data-mode=start] header svg { width: .84em; height: .84em; }
+      [data-mode=start] header img { width: .84em; height: .84em; }
       #menu-panel[data-mode=start] h1 { font-size: inherit; line-height: 1; letter-spacing: -.025em; word-spacing: .035em; font-weight: 700; }
       #menu-panel[data-mode=start] .actions { flex-direction: column; width: min(300px, 100%); margin: clamp(24px, 7vh, 60px) auto 0; gap: 12px; }
       #menu-panel[data-mode=start] button { min-height: 50px; border: 1px solid #485058; }
@@ -124,7 +124,7 @@
       [data-mode=settings] .settings { margin-top: 24px; }
       .panel { width: min(440px, 100%); }
       .panel header { display: flex; align-items: center; gap: 12px; }
-      .panel header svg { color: #98e9ed; flex: none; }
+      .panel header img { flex: none; }
       .panel h1 { font-size: 26px; letter-spacing: -.04em; font-weight: 620; margin: 0; }
       .panel h2 {
         font-size: 11px;
@@ -182,7 +182,6 @@
         .progress.indeterminate div { animation: loading 1s ease-in-out infinite alternate; }
         @keyframes loading { to { margin-left: 66%; } }
       }
-      #error-panel svg { color: #ffa49a; }
       #error-details:not(:empty) { padding: 12px; margin-top: 12px; border-radius: 8px; background: #101519; overflow-wrap: anywhere; color: #b6c4ce; font: 12px/1.5 monospace; }
       @media (max-width: 440px) {
         #overlay { padding: 10px; }
@@ -274,20 +273,14 @@
       <kbd>E</kbd> <span id="interaction-action">Poberi</span>
     </div>
     <div id="overlay" data-screen="loading">
-      <svg class="brand-mark" aria-hidden="true" width="0" height="0">
-        <symbol id="cube" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
-          <path d="M16 2 29 9.5V23L16 30 3 23V9.5Z M3 9.5 16 17 29 9.5 M16 17V30"/>
-          <path d="M16 6.6 23.4 10.6 16 14.7 8.6 10.6Z" fill="currentColor" stroke="none"/>
-        </symbol>
-      </svg>
       <section id="loading-panel" class="panel" aria-labelledby="loading-title" aria-busy="true">
-        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="loading-title">Cube Lab</h1></header>
+        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="loading-title">Cube Lab</h1></header>
         <p id="loading-status" role="status">Nalagam laboratorij …</p>
         <div id="loading-progress" class="progress indeterminate" role="progressbar" aria-label="Nalaganje" aria-valuemin="0" aria-valuemax="100"><div></div></div>
       </section>
 
       <section id="menu-panel" class="panel" aria-labelledby="menu-title" hidden>
-        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="menu-title">Cube Lab</h1><span id="menu-time" hidden><strong></strong></span></header>
+        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="menu-title">Cube Lab</h1><span id="menu-time" hidden><strong></strong></span></header>
         <h2>Upravljanje</h2>
         <dl class="controls">
           <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Premikanje</dd>
@@ -315,7 +308,7 @@
       </section>
 
       <section id="ending-panel" class="panel" aria-labelledby="ending-title" tabindex="-1" hidden>
-        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="ending-title">Pobeg uspel!</h1></header>
+        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="ending-title">Pobeg uspel!</h1></header>
         <p>Odklenil si izhod in pobegnil iz laboratorija.</p>
         <p class="stat">Tvoj čas <strong id="ending-time"></strong></p>
         <p class="stat" id="ending-best"></p>
@@ -323,7 +316,7 @@
       </section>
 
       <section id="error-panel" class="panel" aria-labelledby="error-title" role="alert" hidden>
-        <header><svg aria-hidden="true" width="32" height="32"><use href="#cube"/></svg><h1 id="error-title">Prišlo je do napake</h1></header>
+        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="error-title">Prišlo je do napake</h1></header>
         <p id="error-message"></p>
         <div id="error-details"></div>
         <div class="actions"><button id="reload" class="primary">Poskusi znova</button></div>
