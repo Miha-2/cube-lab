@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,graphicx,xcolor}
+\usepackage[margin=24mm,top=23mm,bottom=25mm]{geometry}
+\definecolor{ink}{HTML}{182D40}
+\definecolor{sea}{HTML}{006C76}
+\usepackage[colorlinks,urlcolor=sea,pdftitle={Cube Lab – pobeg iz laboratorija}]{hyperref}
+\graphicspath{{slike/}}
+% Pred oddajo vpišite imena avtorjev.
+\newcommand{\avtorji}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\linespread{1.08}
+\raggedright
+\pagestyle{empty}
+\newcommand{\vrh}[2]{{\sffamily\bfseries\small\color{sea}CUBE LAB\hfill RGTI\quad / \quad #1\par}
+{\color{sea}\hrule height 1pt}\vspace{5mm}
+{\sffamily\bfseries\fontsize{25}{29}\selectfont #2\par}\vspace{2mm}}
+\newcommand{\tema}[1]{\par\addvspace{4mm}{\sffamily\large\bfseries\color{sea}#1\par}\nopagebreak}
+\newcommand{\opis}[2]{{\small\sffamily\textcolor{sea}{\textbf{Slika #1}}\quad #2\par}}
+\newcommand{\vir}[3]{\par\hangindent=8mm\makebox[8mm][l]{[#1]}#2 \href{https://doi.org/#3}{doi:\,#3}\par}
+\begin{document}
+\color{ink}
+\vrh{01}{Cube Lab}
+{\sffamily\large Prvoosebna ugankarska igra v okolju WebGPU\par}
+\ifx\avtorji\empty\else\avtorji\par\fi
+\vspace{3mm}
+\includegraphics[width=\linewidth]{lab.jpg}
+\opis{1}{Začetna soba. Svetleče stranice ločijo premično kocko od sivih tal in sten.}
+
+\tema{Zasnova in cilj igre}
+Kako lahko igralec pride skozi vrata, če se zaprejo takoj, ko stopi s pritisne plošče? V prvi sobi ima na voljo kocko. Ko jo postavi na ploščo, ta ostane obremenjena in igralec lahko zapusti prostor. S to uganko uvedemo pravilo, ki ga pozneje uporabimo v zahtevnejših kombinacijah.
+
+Cilj igre je pobegniti iz laboratorija. Igralec raziskuje povezane prostore, sledi kablom od stikal do vrat ter zbira namige za izhodno kodo. Ob prehodu skozi izhod se čas ustavi, igra pa v brskalniku shrani najboljši rezultat.
+
+\tema{Kako igralec bere prostor}
+Pogled usmerjamo z miško, premikamo se s tipkami WASD. S tipko E primemo ali odložimo kocko, premaknemo ročico ali uporabimo številčnico. Oddaljene napise si lahko pobliže ogledamo tako, da držimo tipko Q.
+
+Merilni križ, namige za interakcijo, čas in število sličic na sekundo izrisujemo na ločeno dvodimenzionalno platno. Tako ostanejo berljivi tudi takrat, ko med šprintom zameglimo robove prizora.
+
+Zvočne učinke ustvarjamo z oscilatorji in filtriranim šumom prek vmesnika Web Audio. Pri vnosu kode vsaka števka sproži ton drugačne višine, zato igralec vsak pritisk tipke tudi sliši.
+
+\newpage
+\vrh{02}{Interakcija in fizika}
+\includegraphics[width=\linewidth]{vrata.jpg}
+\opis{2}{Talni kabel povezuje ploščo z vrati. Igralec lahko že pred preizkusom sklepa, na kateri prehod bo vplival.}
+
+\tema{Od izbire kocke do odprtih vrat}
+Iz kamere skozi merilni križ pošljemo žarek in poiščemo najbližjo dosegljivo kocko. Če žarek prej zadene steno, kocke ne moremo prijeti. Enako preverjanje vidnosti uporabimo pri ročicah in številčnicah.
+
+Med prenašanjem izračunamo želeni položaj kocke pred kamero in premik omejimo z ovirami. Ko kocko spustimo, začne padati. Vsaka kocka ima svojo navpično hitrost, zato lahko eno že primemo, medtem ko druga še pada.
+
+Plošča zazna igralca ali kocko in spremeni stanje povezanega vezja. Aktivni kabel zasveti zeleno, krili vrat pa zdrsneta narazen. Območji za zaznavanje trkov se premikata skupaj s kriloma, okvir vrat ostane na mestu.
+
+\tema{Skok in premični ploščadi}
+Pri gibanju upoštevamo čas med sličicama. Skok dovolimo le ob stiku s podlago. Pri vzponu preverimo tudi višino stropa, da igralec ob udarcu vanj takoj začne padati.
+
+Pri prečkanju jame prištejemo premik ploščadi igralcu in kockam, ki stojijo na njej. Ko igralec skoči, ga ploščad ne premika več. Če pristane na bodicah, ga vrnemo na varno mesto ob jami.
+
+\newpage
+\vrh{03}{Izris laboratorija}
+Prizor naložimo iz datoteke glTF v binarni obliki GLB. V TypeScriptu pripravimo geometrijo, materiale in podatke o lučeh. Grafični procesor izvede senčilnike v jeziku WGSL prek vmesnika WebGPU [4].
+
+\tema{Površina tal}
+S koordinatami UV vzorčimo teksturi tal in kock. Za ploščice iz razdalje do roba izračunamo naklon površine. V rdeči in zeleni kanal teksture zapišemo dve komponenti normale, v modrega pa podatek o višini.
+
+Pri poševnem pogledu s preslikavo paralakse zamaknemo mesto vzorčenja glede na višino in smer pogleda. Normalo nato iz tangentnega prostora pretvorimo v svetovni prostor. Tako se robovi fug na svetlobo odzivajo drugače kot sredina ploščice, čeprav ostane geometrija tal ravna.
+
+\tema{Osvetlitev, sence in odsevi}
+Phongov model [1] združuje ambientalno svetlobo, razpršeno svetlobo in zrcalni odsev. Pri točkovnih lučeh upoštevamo razdaljo do izvora. Pri usmerjeni luči uporabimo enako smer osvetlitve po celotnem prostoru.
+
+Za usmerjeno luč izrišemo globinsko sliko [2]. Vidnost posamezne točke ocenimo s povprečjem devetih primerjav globine v okolici $3\times3$ po postopku PCF [3]. Na robu sence zato dobimo postopen prehod.
+
+Za vsak prostor vnaprej zajamemo šest pogledov v kubično teksturo. Smer odboja popravimo glede na presečišče žarka z mejami sobe. Ker je zajem statičen, odsev ne sledi premikom kock med igranjem.
+
+\tema{Sij svetlečih predmetov}
+\includegraphics[width=.49\linewidth]{brez.jpg}\hfill
+\includegraphics[width=.49\linewidth]{sij.jpg}
+\opis{3}{Ista svetilka brez sija (levo) in z njim (desno). Na desni svetloba sega čez rob svetleče ploskve na temen okvir.}
+
+Svetleče dele prizora izrišemo v ločeno teksturo. Zabrišemo jo najprej vodoravno in nato navpično ter jo prištejemo barvi prizora. Pred prikazom na zaslonu omejimo svetlost s tonsko preslikavo in rahlo potemnimo vogale slike.
+
+\newpage
+\vrh{04}{Učinki in preverjanje igre}
+\tema{Globina in glajenje robov}
+Za ambientno zastiranje v prostoru zaslona (SSAO) iz globine obnovimo položaj površine in ocenimo normalo. V spirali okoli točke preverimo dvanajst vzorcev. Bližnje ovire nad površino jo potemnijo, kar poudari stik predmetov s tlemi. Globinska megla medtem zmanjša kontrast oddaljenih predmetov.
+
+Igralec lahko izbira med dvema načinoma glajenja robov. Pri štirikratnem MSAA vzorčimo pokritost geometrije na štirih mestih v slikovni piki. FXAA pa v že izrisani sliki poišče kontrastne robove in jih zgladi.
+
+\tema{Laserska stikala}
+Ko kocka prekine laserski žarek, se spremeni stanje stikala. Po žarku potuje svetlobni pulz, na mestu stika pa se pojavijo iskre. Računski senčilnik za vsak prekinjen žarek izračuna položaj svetleče točke in sedmih isker. Iz začetne hitrosti in časa od izstrelitve določi parabolično pot vsake iskre.
+
+\tema{Preverjanje končne uganke}
+Igralec v laboratoriju poišče štiri pare simbolov in števk. Vrstni red simbolov na steni določa vrstni red števk v kodi. Izhodno številčnico lahko uporabi šele, ko obremeni pritisno ploščo. Tako mora povezati namige iz prejšnjih sob s fizično uganko pri izhodu.
+
+Vseh 13 sklopov samodejnih testov je prestalo preverjanje. Med drugim smo preverili, da skozi oviro ne moremo prijeti kocke, da ploščad prevaža tudi tovor in da izhodna vrata zahtevajo ustrezno stanje plošče ter pravilno kodo.
+
+\tema{Zaključek}
+Pri razvoju smo se naučili, kako uskladiti izris in simulacijo. Pri drsnih vratih mora na primer isti premik določati položaj vidnega krila in mejo, ob kateri se igralec ustavi. Pri odsevih smo spoznali tudi ceno vnaprejšnjega izračuna. Med igro prihranimo ponovni izris prostora, vendar v odsevu izgubimo spremembe prizora.
+
+\tema{Viri}
+{\small
+\vir{1}{B. T. Phong (1975). \emph{Illumination for Computer Generated Pictures}.}{10.1145/360825.360839}
+\vir{2}{L. Williams (1978). \emph{Casting Curved Shadows on Curved Surfaces}.}{10.1145/800248.807402}
+\vir{3}{W. T. Reeves, D. H. Salesin in R. L. Cook (1987). \emph{Rendering Antialiased Shadows with Depth Maps}.}{10.1145/37401.37435}
+[4]\quad W3C. \href{https://www.w3.org/TR/webgpu/}{\emph{WebGPU}} in \href{https://www.w3.org/TR/WGSL/}{\emph{WebGPU Shading Language}}.
+}
+\end{document}
+
