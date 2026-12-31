@@ -37,27 +37,36 @@ function materialOf(entity: Entity) {
 }
 
 function readout(scene: Scene, parent: Entity, material: Material, code: string,
-    location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits") {
+    location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits", slotSpacing?: number) {
     const vertices: number[] = [];
     const indices: number[] = [];
-    function quad(points: number[][]) {
+    function polygon(points: number[][]) {
         const start = vertices.length / floatsPerVertex;
         for (const [x, y] of points) vertices.push(x, y, 0, 0, 0, 1, 0, 0, 1, 0, 0);
-        indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+        for (let i = 2; i < points.length; i++) indices.push(start, start + i - 1, start + i);
     }
 
     for (const [i, digit] of Array.from(code).entries()) {
         if (digit === "✓") {
-            quad([[-0.32, 0], [-0.09, -0.23], [-0.09, -0.07], [-0.24, 0.08]]);
-            quad([[-0.09, -0.23], [0.30, 0.16], [0.22, 0.24], [-0.09, -0.07]]);
+            polygon([[-0.32, 0], [-0.09, -0.23], [-0.09, -0.07], [-0.24, 0.08]]);
+            polygon([[-0.09, -0.23], [0.30, 0.16], [0.22, 0.24], [-0.09, -0.07]]);
             continue;
         }
         for (const segment of glyphs[Number(digit)]) {
             const [x, y] = segments[segment];
-            const center = x + (i - (code.length - 1) / 2) * 0.4;
+            const pitch = slotSpacing ? slotSpacing / scale[0] : 0.4;
+            const center = (i - (code.length - 1) / 2) * pitch + (slotSpacing && digit === "1" ? 0 : x);
+            if (slotSpacing) {
+                // Inset the beveled ends so neighboring illuminated segments stay distinct.
+                const r = x === 0 ? 0.10 : 0.12;
+                const t = 0.022;
+                polygon([[-r, 0], [t-r, -t], [r-t, -t], [r, 0], [r-t, t], [t-r, t]]
+                    .map(([u, v]) => x === 0 ? [center + u, y + v] : [center - v, y + u]));
+                continue;
+            }
             const w = x === 0 ? 0.11 : 0.025;
             const h = x === 0 ? 0.025 : 0.13;
-            quad([[center - w, y - h], [center + w, y - h], [center + w, y + h], [center - w, y + h]]);
+            polygon([[center - w, y - h], [center + w, y - h], [center + w, y + h], [center - w, y + h]]);
         }
     }
 
@@ -135,5 +144,5 @@ export function createExitDisplay(scene: Scene, code: string) {
     const screen = displayPart(scene, "R09_ExitKeypad");
     const cyan = materialOf(displayPart(scene, "R09_ExitKeypad__Icon_Circle"));
     // The four slots are 0.28 m apart in the wall display's local coordinates.
-    return readout(scene, screen, cyan, code, [0, -0.19, 0.078], [0.7, 0.26, 1]);
+    return readout(scene, screen, cyan, code, [0, -0.1865, 0.078], [0.29, 0.235, 1], "Digits", 0.28);
 }

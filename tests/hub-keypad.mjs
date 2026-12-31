@@ -207,12 +207,14 @@ assert(getKeypadInteractionTarget(scene).locked);
 // Exercise keyboard entry across separate visits, including a different terminal.
 const handlers = {};
 const field = () => ({ classList: { toggle() {} } });
-const slots = [field(), field()];
+const slots = Array.from({ length: 4 }, field);
+const labels = slots.map(field);
+const parts = slots.map(field);
 const confirm = {};
 const dialog = {
     ...field(),
     querySelector: key => key === '[data-key=confirm]' ? confirm : field(),
-    querySelectorAll: key => key.endsWith('span') ? slots : [field(), field()],
+    querySelectorAll: key => key.endsWith('span') ? slots : key.endsWith('small') ? labels : parts,
     addEventListener: (key, fn) => { handlers[key] = fn; },
     showModal() { this.open = true; },
     close() { this.open = false; }
@@ -335,9 +337,21 @@ assert.equal(updateGame(scene, 0), 'keypad');
 assert(!getKeypadInteractionTarget(scene).locked);
 assert(!submitKeypadCode(scene, '3816'));
 assert(!open('R09_ExitDoor'));
-assert(submitKeypadCode(scene, '8163'));
+keypad.open();
+assert.deepEqual(labels.map(label => label.textContent), ['△', '◇', '○', '□']);
+for (const digit of '8163') press(digit);
+assert.deepEqual(slots.map(slot => slot.textContent), ['8', '1', '6', '3']);
+press('Enter');
+assert(!keypad.isOpen);
 tick();
 assert(open('R09_ExitDoor'));
+const { getMeshBounds } = await import('../dist/systems/BoxCollisionSystem.js');
+const readout = getMeshBounds(scene.getEntityByName('R09_ExitKeypad__Digits'));
+const firstSlot = getMeshBounds(scene.getEntityByName('R09_ExitKeypad__Slot_1'));
+const lastSlot = getMeshBounds(scene.getEntityByName('R09_ExitKeypad__Slot_4'));
+assert(readout.min[1] > firstSlot.min[1] && readout.max[1] < firstSlot.max[1]);
+assert(readout.min[2] > Math.min(firstSlot.min[2], lastSlot.min[2]) &&
+    readout.max[2] < Math.max(firstSlot.max[2], lastSlot.max[2]), 'Digits fit inside the wall display');
 assert(lit('R09_Cable_Keypad_ToExit__Cable_Straight_Emissive'));
 assert.equal(updateGame(scene, 0), undefined);
 console.log('PASS: hub routes, Power, Storage, Central Hub, fence latch, exit plate, code and door.');
