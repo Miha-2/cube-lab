@@ -8,6 +8,7 @@ import type { Component } from "../Component.ts";
 // NOTE: Currently only supports perspective projection!
 // Extend yourselves if you need orthographic camera.
 export class Camera implements Component {
+    private _zoom = 1;
     private _aspect: number;    // aspect=width/height (of viewing plane)
     private _fovy: number;      // vertical field of view angle (in radians)
     private _near: number;      // distance of near plane
@@ -28,6 +29,15 @@ export class Camera implements Component {
 
         this._perspectiveMatrix = mat4.create();
         this._isDirty = true;
+    }
+
+    set zoom(value: number) {
+        this._zoom = value;
+        this._isDirty = true;
+    }
+
+    get zoom() {
+        return this._zoom;
     }
 
     set aspect(aspect: number) {
@@ -74,7 +84,10 @@ export class Camera implements Component {
                 this._aspect,
                 this._near,
                 this._far
-            )
+            );
+            // Scale focal length without changing the configured field of view.
+            this._perspectiveMatrix[0] *= this._zoom;
+            this._perspectiveMatrix[5] *= this._zoom;
             this._isDirty = false;
         }
         return this._perspectiveMatrix;

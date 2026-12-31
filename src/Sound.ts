@@ -9,7 +9,9 @@ const effects = {
     release: [["noise", 400, 1800, .12, .14], ["triangle", 135, 245, .08, .04]],
     interrupt: [["noise", 5800, 1600, .13, .15], ["sine", 1400, 190, .16, .065]],
     restore: [["sine", 310, 1120, .18, .065], ["noise", 1100, 4500, .09, .06]],
-    dash: [["noise", 450, 2100, .09, .18], ["noise", 2100, 260, .17, .15, .06]],
+    doorOpen: [["noise", 2900, 570, .35, .18], ["triangle", 88, 190, .56, .075], ["noise", 460, 1100, .34, .12, .16]],
+    doorClose: [["noise", 1500, 380, .12, .22], ["triangle", 185, 68, .12, .085],
+        ["sine", 145, 55, .13, .12, .115], ["noise", 2100, 390, .08, .14, .115]],
     key: [["sine", 740, 710, .05, .06]],
     accept: [["sine", 510, 910, .18, .08]],
     reject: [["triangle", 170, 95, .25, .085], ["triangle", 175, 102, .25, .055]],
@@ -43,7 +45,7 @@ export function playSound(effect: keyof typeof effects, digit = 0) {
         let source: AudioScheduledSourceNode;
         if (type === "noise") {
             if (!noise) {
-                noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.25), context.sampleRate);
+                noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.4), context.sampleRate);
                 const samples = noise.getChannelData(0);
                 for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1;
             }

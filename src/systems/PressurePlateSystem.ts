@@ -4,6 +4,7 @@ import { PressurePlate } from "../components/PressurePlate.ts";
 import { SlidingDoor } from "../components/SlidingDoor.ts";
 import { SignalState } from "../components/SignalState.ts";
 import { Transform } from "../components/Transform.ts";
+import type { Entity } from "../Entity.ts";
 import type { Scene } from "../Scene.ts";
 import { getWorldBoxBounds, syncBoxColliders, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
@@ -47,6 +48,9 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
     updateSlidingDoors(scene, dt, fenceMoved || laserMoved);
 }
 
+// Both sliding panels share the same door and motor.
+const motors = new WeakMap<Entity, boolean>();
+
 // At scene load, place panels directly at their starting targets.
 export function updateSlidingDoors(scene: Scene, dt?: number, geometryMoved = false) {
     const getEntitySignal = updateSignalIndicators(scene);
@@ -60,6 +64,13 @@ export function updateSlidingDoors(scene: Scene, dt?: number, geometryMoved = fa
         const [x, y, z] = transform.location;
         const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
         if (nextX !== x) {
+            const door = entity.parent ?? entity;
+            if (dt === undefined) {
+                motors.delete(door);
+            } else if (motors.get(door) !== active) {
+                motors.set(door, active);
+                playSound(active ? "doorOpen" : "doorClose");
+            }
             transform.location = [nextX, y, z];
             geometryMoved = true;
         }

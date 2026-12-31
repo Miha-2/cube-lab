@@ -9,11 +9,11 @@ export function createHud(canvas: HTMLCanvasElement) {
     const panel = "#101923ed";
     const mono = 'Consolas, "Liberation Mono", monospace';
     let previous = "";
-    return (seconds: number, charge: number, prompt: Prompt | undefined, stats: string, fps: string) => {
+    return (seconds: number, zoom: number, prompt: Prompt | undefined, stats: string, fps: string) => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         const time = formatTime(seconds);
-        const filled = Math.floor(44 * charge);
-        const key = [w, h, time, filled, prompt?.text, prompt?.x, prompt?.y, stats, fps].join("|");
+        const magnification = zoom > 1 ? "  " + zoom.toFixed(1).replace(".", ",") + "×" : "";
+        const key = [w, h, time, magnification, prompt?.text, prompt?.x, prompt?.y, stats, fps].join("|");
         if (previous === key) return;
         previous = key;
         if (canvas.width !== w || canvas.height !== h) {
@@ -31,19 +31,17 @@ export function createHud(canvas: HTMLCanvasElement) {
         ctx.fillRect(cx - 1, cy - 7, 2, 14);
 
         ctx.font = "bold 14px " + mono;
-        const split = 34 + Math.ceil(ctx.measureText(time).width);
+        const timerWidth = 22 + Math.ceil(ctx.measureText(time + magnification).width);
         ctx.fillStyle = panel;
-        ctx.fillRect(14, h - 42, split + 73, 30);
+        ctx.fillRect(14, h - 42, timerWidth, 30);
         ctx.fillStyle = blue;
         ctx.fillRect(14, h - 42, 3, 30);
-        ctx.fillRect(split, h - 36, 1, 18);
         ctx.fillStyle = "white";
         ctx.fillText(time, 25, h - 26);
-        ctx.fillStyle = "#384a58";
-        ctx.fillRect(split + 33, h - 30, 44, 6);
-        ctx.fillStyle = filled === 44 ? ice : "#abc1cf";
-        ctx.fillText("Q", split + 12, h - 27);
-        ctx.fillRect(split + 33, h - 30, filled, 6);
+        if (magnification) {
+            ctx.fillStyle = ice;
+            ctx.fillText(magnification, 25 + ctx.measureText(time).width, h - 26);
+        }
 
         if (prompt) {
             const text = prompt.text.toUpperCase();
@@ -66,7 +64,7 @@ export function createHud(canvas: HTMLCanvasElement) {
             ctx.font = "bold 12px " + mono;
             const label = stats.toUpperCase();
             const width = Math.ceil(ctx.measureText(label + fps).width) + 32;
-            const x = w - width - 14, y = x < split + 96 ? h - 74 : h - 38;
+            const x = w - width - 14, y = x < timerWidth + 26 ? h - 74 : h - 38;
             ctx.fillStyle = panel;
             ctx.fillRect(x, y, width, 26);
             ctx.fillStyle = blue;

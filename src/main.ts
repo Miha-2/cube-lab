@@ -12,7 +12,7 @@ import { createStarterScene } from "./StarterScene.ts";
 import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
 import { createHud, type Prompt } from "./Hud.ts";
 import { enableSound, playSound } from "./Sound.ts";
-import { dashCharge, initializeCameraControls, reachedExit, setGameInputPaused, setLookSettings, updateGame } from "./systems/GameSystem.ts";
+import { initializeCameraControls, reachedExit, setGameInputPaused, setLookSettings, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
@@ -213,6 +213,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     function showMenu(mode: "start" | "pause") {
         if (state === "error") return;
         state = "menu";
+        camera!.zoom = 1;
         setGameInputPaused(true);
         overlay.showMenu(mode, elapsed, capturePointer);
     }
@@ -317,6 +318,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         const action = updateGame(scene, Math.min(maxFrameTime, dt));
         if (action === "openKeypad") {
             lastKeypadOpen = now;
+            camera!.zoom = 1;
             keypad.open();
         }
         if (reachedExit(cameraTransform!.location, exitBounds!)) {
@@ -351,7 +353,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             render(renderState, scene);
             if (state === "playing" && !keypad.isOpen) {
                 updateFPS(timestamp);
-                drawHud(elapsed, dashCharge(), prompt, settings.showStats ? stats : "", fps);
+                drawHud(elapsed, camera!.zoom, prompt, settings.showStats ? stats : "", fps);
             }
         } catch (error) {
             fail(error);
