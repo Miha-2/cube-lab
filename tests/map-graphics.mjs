@@ -40,3 +40,24 @@ for (const part of [floor, cube[0]]) {
         assert(Math.max(...uv) > Math.min(...uv));
     }
 }
+
+const { SlidingDoor } = await import('../dist/components/SlidingDoor.js');
+const { Transform } = await import('../dist/components/Transform.js');
+const panels = scene.getEntitiesByComponent(SlidingDoor);
+const doors = new Set(panels.map(panel => panel.parent));
+assert.equal(doors.size, 13);
+function checkBothSides(part, offset, name) {
+    const z = Array.from(part.indices, i => part.vertices[i * floatsPerVertex + 2] + offset);
+    assert(Math.max(...z) > 0 && Math.min(...z) < 0, name);
+    assert(Math.abs(Math.max(...z) + Math.min(...z)) < 0.0001, name);
+}
+for (const panel of panels) {
+    for (const part of parts(panel.name)) checkBothSides(part, 0, panel.name);
+}
+for (const door of doors) {
+    for (const trim of ['Frame', 'Outline', 'Indicator_TopLeft', 'Indicator_TopRight', 'Indicator_SideLeft', 'Indicator_SideRight']) {
+        const name = door.name + '__Door_' + trim;
+        const offset = scene.getEntityByName(name).getComponent(Transform).location[2];
+        for (const part of parts(name)) checkBothSides(part, offset, name);
+    }
+}
