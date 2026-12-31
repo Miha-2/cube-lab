@@ -89,19 +89,17 @@ function weightPlate(room, name = room + '_PressurePlate') {
 }
 const sideRoom = 'R07_SideRoomDoor';
 assert(!open(sideRoom));
-moveTo(10.7, -27.61, 1);
-assert(!open(sideRoom), 'Jumping over the beam misses the sensor');
 moveTo(10.7, -27.61);
-assert(open(sideRoom));
-moveTo(14, -26);
-assert(open(sideRoom));
-tick();
-tick();
-assert(!open(sideRoom), 'The sensor can be retried after timeout');
-moveTo(10.7, -27.61);
+assert(!open(sideRoom), 'Walking through the beam does not trigger the switch');
+const blocker = scene.getEntityByName('R07_Cube_01').getComponent(Transform);
+const spawn = [...blocker.location];
+blocker.location = [10.7, .5, -27.61];
+for (let i = 0; i < 5; i++) tick();
+assert(open(sideRoom), 'The cube holds the door open without a timer');
 moveTo(17, -26);
-for (let i = 0; i < 4; i++) tick();
-assert(open(sideRoom), 'The return route stays open');
+blocker.location = spawn;
+tick();
+assert(!open(sideRoom), 'Clearing the beam closes the door');
 
 const crossFence = () => cross([10, 1.7, -29], [10, 1.7, -31])[2];
 assert(crossFence() > -30);

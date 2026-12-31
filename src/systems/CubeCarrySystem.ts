@@ -1,12 +1,11 @@
 import { mat3, mat4, vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Carryable } from "../components/Carryable.ts";
-import type { GlTF } from "../parsers/GLTFData.ts";
 import { Transform } from "../components/Transform.ts";
 import type { Entity } from "../Entity.ts";
 import type { Scene } from "../Scene.ts";
 import { bridgeShift, getPitSpikes } from "./BridgeSystem.ts";
-import { getMeshBounds, clipMovingBox, getBoxHitDistance, getWorldBoxBounds, getMovingBoxContact, type BoxBounds } from "./BoxCollisionSystem.ts";
+import { clipMovingBox, getBoxHitDistance, getWorldBoxBounds, getMovingBoxContact, type BoxBounds } from "./BoxCollisionSystem.ts";
 
 const pickupReach = 3;
 const carryDistance = 1.9;
@@ -14,35 +13,22 @@ const gravity = 9.81;
 type CarryState = {
     held?: Entity;
     target?: Entity;
-    lasers: Map<string, BoxBounds>;
     impacts: Map<Entity, { position: vec3; progress: number }>;
 };
 const carryStates = new WeakMap<Scene, CarryState>();
 const impactDuration = 0.32;
 
-export function getLaserImpacts(scene: Scene) {
+export function getCubeImpacts(scene: Scene) {
     return carryStates.get(scene)?.impacts;
 }
 
-export function initializeCubeCarry(scene: Scene, map: GlTF) {
+export function initializeCubeCarry(scene: Scene) {
     for (const entity of scene.getEntitiesByComponent(Carryable)) {
         const cube = entity.getComponent(Carryable)!;
         if (cube.collider) cube.spawn = vec3.clone(cube.collider.location);
     }
 
-    // Static beams use the visible mesh, including its Blender rotation and scale.
-    const lasers = new Map<string, BoxBounds>();
-    for (const node of map.nodes ?? []) {
-        if (node.extras?.source_asset !== "LaserBeam" || !node.name) continue;
-        const beam = scene.getEntityByName(node.name);
-        const bounds = beam && getMeshBounds(beam);
-        if (bounds) lasers.set(node.name, bounds);
-    }
-    carryStates.set(scene, { lasers, impacts: new Map() });
-}
-
-export function getLaserBounds(scene: Scene, name: string) {
-    return carryStates.get(scene)?.lasers.get(name);
+    carryStates.set(scene, { impacts: new Map() });
 }
 
 export function releaseHeldCube(scene: Scene) {
@@ -61,7 +47,7 @@ export function getCubeInteractionTarget(scene: Scene) {
 export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: BoxBounds, interact: boolean, dt: number): "pickup" | "drop" | undefined {
     let state = carryStates.get(scene);
     if (!state) {
-        state = { lasers: new Map(), impacts: new Map() };
+        state = { impacts: new Map() };
         carryStates.set(scene, state);
     }
     for (const [cube, impact] of state.impacts) {
@@ -144,13 +130,8 @@ export function updateCubeCarry(scene: Scene, camera: Transform, playerBounds: B
                 bounds.min[2] <= maxZ && bounds.max[2] >= minZ) obstacles.push(bounds);
         }
         let next = clipMovingBox(location, target, halfSize, obstacles);
-        let contact: vec3 | undefined;
-        for (const beam of state.lasers.values()) {
-            contact = getMovingBoxContact(beam, location, next, halfSize);
-            if (contact) break;
-        }
         const spikes = getPitSpikes(scene);
-        if (!contact && spikes) contact = getMovingBoxContact(spikes, location, next, halfSize);
+        const contact = spikes && getMovingBoxContact(spikes, location, next, halfSize);
         if (carryable.spawn && contact) {
             state.impacts.set(entity, { position: contact, progress: 0 });
             next = vec3.clone(carryable.spawn);

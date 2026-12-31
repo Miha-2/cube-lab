@@ -1,5 +1,5 @@
 import { Carryable } from "../components/Carryable.ts";
-import { getLaserImpacts } from "../systems/CubeCarrySystem.ts";
+import { getCubeImpacts } from "../systems/CubeCarrySystem.ts";
 import { Camera } from "../components/Camera.ts";
 import { Light, LightType } from "../components/Light.ts";
 import { Mesh } from "../components/Mesh.ts";
@@ -211,7 +211,7 @@ export class LitRenderer {
                 }
             });
             const impact = this.device.createRenderPipeline({
-                label: 'LaserImpact',
+                label: 'CubeImpact',
                 multisample: { count },
                 layout: impactLayout,
                 vertex: {
@@ -406,7 +406,7 @@ export class LitRenderer {
             }
         }
 
-        const impacts = getLaserImpacts(scene);
+        const impacts = getCubeImpacts(scene);
         if (!impacts?.size) return;
         let offset = 0;
         for (const { position, progress } of impacts.values()) {

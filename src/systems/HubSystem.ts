@@ -5,7 +5,7 @@ import { Transform } from "../components/Transform.ts";
 import type { GlTF } from "../parsers/GLTFData.ts";
 import type { Scene } from "../Scene.ts";
 import { getBoxHitDistance, getWorldBoxBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
-import { getHeldCubeCollider, getLaserBounds } from "./CubeCarrySystem.ts";
+import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { setSignalActive } from "./SignalSystem.ts";
 import { createExitDisplay, createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
 
@@ -37,11 +37,6 @@ type Hub = {
     fencePlate: SignalState;
     exit: Keypad;
     exitPlate: SignalState;
-    beam: BoxBounds;
-    sideDoor: SignalState;
-    doorway: BoxBounds;
-    doorTimeLeft: number;
-    sideRoomReached: boolean;
 };
 
 // The exported display is blank. Its reward is separate from the A/B clues.
@@ -134,9 +129,8 @@ export function initializeHub(scene: Scene, map: GlTF) {
         .find(entity => /^R04_.*Lever$/.test(entity.name ?? ""))?.getComponent(SignalState);
     if (!lever) throw Error("Missing generator room lever.");
     const fence = scene.getEntityByName("R07_FenceGate")?.getComponent(Transform);
-    const beam = getLaserBounds(scene, "R07_LaserBeam");
-    const sideDoor = scene.getEntityByName("R07_SideRoomDoor")?.getComponent(Transform);
-    if (!fence || !beam || !sideDoor) throw Error("Missing Central Hub gate, laser or side door.");
+    if (!fence) throw Error("Missing Central Hub gate.");
+    signal("R07_SideRoomDoor").source = signal("R07_LaserBeam").id;
     const exit = signal("R09_ExitKeypad");
     const combination = exitCombination(map, String(extras(exit.id)?.symbol_order));
     const code = power + storageOutput;
@@ -160,15 +154,7 @@ export function initializeHub(scene: Scene, map: GlTF) {
             ...createKeypad(scene, exit, combination.code, "exit", createExitDisplay(scene, combination.code)),
             symbols: combination.symbols
         },
-        exitPlate: signal("R09_ExitPressurePlate"),
-        beam,
-        sideDoor: signal("R07_SideRoomDoor"),
-        doorway: {
-            min: vec3.add(vec3.create(), sideDoor.location, [-0.2, 0, -1]),
-            max: vec3.add(vec3.create(), sideDoor.location, [0.2, 2.4, 1])
-        },
-        doorTimeLeft: 0,
-        sideRoomReached: false
+        exitPlate: signal("R09_ExitPressurePlate")
     });
 }
 
@@ -178,12 +164,7 @@ function overlaps(a: BoxBounds, b: BoxBounds) {
         a.min[2] < b.max[2] && a.max[2] > b.min[2];
 }
 
-function updateCentralRoom(hub: Hub, player: BoxBounds, bodies: BoxBounds[], dt: number) {
-    // Breaking the beam starts a short run. Reaching the doorway secures the return route.
-    hub.doorTimeLeft = overlaps(player, hub.beam) ? 3 : Math.max(0, hub.doorTimeLeft - dt);
-    if (hub.sideDoor.active && overlaps(player, hub.doorway)) hub.sideRoomReached = true;
-    hub.sideDoor.active = hub.sideRoomReached || hub.doorTimeLeft > 0;
-
+function updateCentralRoom(hub: Hub, bodies: BoxBounds[], dt: number) {
     const [x, y, z] = hub.fence.location;
     const target = hub.fencePlate.active ? -hub.fenceBounds.max[1] - 0.05 : 0;
     if (y === target || (y < target && bodies.some(box => overlaps(box, hub.fenceBounds)))) return false;
@@ -212,7 +193,7 @@ export function updatePuzzleSignals(scene: Scene, player: BoxBounds, bodies: Box
     if (!hub.generatorDoor.source) {
         hub.generatorDoor.active = hub.powerPlate.active && hub.secondPlate.active && hub.lever.active;
     }
-    return updateCentralRoom(hub, player, bodies, dt);
+    return updateCentralRoom(hub, bodies, dt);
 }
 
 export function getKeypadInteractionTarget(scene: Scene) {

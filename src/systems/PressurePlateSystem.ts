@@ -7,6 +7,7 @@ import type { Scene } from "../Scene.ts";
 import { getWorldBoxBounds, syncBoxColliders, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
+import { updateLasers } from "./LaserSystem.ts";
 import { updatePuzzleSignals } from "./HubSystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 
@@ -39,8 +40,9 @@ export function updatePressurePlates(scene: Scene, player: BoxBounds, dt: number
     }
     // Resolve the changed signals before moving the door panels that follow them.
     if (held) weights.push(getWorldBoxBounds(held));
+    const laserMoved = updateLasers(scene, weights.slice(1));
     const fenceMoved = updatePuzzleSignals(scene, player, weights, dt);
-    updateSlidingDoors(scene, dt, fenceMoved);
+    updateSlidingDoors(scene, dt, fenceMoved || laserMoved);
 }
 
 // At scene load, place panels directly at their starting targets.
