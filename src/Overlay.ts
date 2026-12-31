@@ -44,6 +44,32 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
         panels.loading.setAttribute("aria-busy", String(screen === "loading"));
     }
 
+    const tabs = Array.from(panels.menu.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    function selectTab(selected: HTMLButtonElement) {
+        for (const tab of tabs) {
+            const active = tab === selected;
+            tab.tabIndex = active ? 0 : -1;
+            tab.setAttribute("aria-selected", String(active));
+            element(tab.getAttribute("aria-controls")!).hidden = !active;
+        }
+    }
+    tabs.forEach((tab, index) => {
+        tab.onclick = () => selectTab(tab);
+        tab.onkeydown = event => {
+            let next: number;
+            switch (event.key) {
+                case "ArrowRight": next = (index + 1) % tabs.length; break;
+                case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+                case "Home": next = 0; break;
+                case "End": next = tabs.length - 1; break;
+                default: return;
+            }
+            event.preventDefault();
+            selectTab(tabs[next]);
+            tabs[next].focus();
+        };
+    });
+
     // Settings controls apply immediately and are saved by the caller.
     const ranges = Object.keys(settingLimits) as (keyof typeof settingLimits)[];
     const aa = element<HTMLSelectElement>("antiAliasing");

@@ -81,7 +81,7 @@
         letter-spacing: .06em;
       }
       #menu-panel[data-mode=start] button { --depth: 6px; min-height: 52px; font-size: 17px; letter-spacing: .1em; }
-      button.primary, #keypad button[data-key=confirm] {
+      button.primary, button[aria-selected=true], #keypad button[data-key=confirm] {
         --edge: var(--blue);
         --highlight: #d7fcff;
         background: var(--ice);
@@ -135,17 +135,14 @@
         border: 1px solid #444e56;
         box-shadow: inset 0 1px #526579, 0 2px #080f18;
       }
-      #menu-panel[data-mode=settings] { width: min(840px, 100%); }
-      .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; font-size: 14px; }
-      .settings section { display: grid; align-content: start; gap: 12px; }
-      .settings h2 { margin: 0 0 2px; padding-bottom: 7px; color: var(--ice); font-size: 13px; letter-spacing: .12em; border-bottom: 1px solid #405669; }
+      #menu-panel[data-mode=settings] { width: min(520px, 100%); }
+      .settings { font-size: 14px; }
+      .settings [role=tablist] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 24px; }
+      .settings [role=tab] { min-height: 38px; font-size: clamp(11px, 3vw, 14px); letter-spacing: .02em; }
+      .settings section:not([hidden]) { display: grid; align-content: start; gap: 14px; min-height: 210px; }
       .settings select { grid-column: 2 / -1; justify-self: end; padding: 5px 10px; background: #101923; border: 1px solid #55758d; color: var(--ice); font: inherit; cursor: pointer; }
       .settings label:has(:disabled) { opacity: .46; }
       .settings :disabled { cursor: default; }
-      @media (max-width: 780px) {
-        #menu-panel[data-mode=settings] { width: min(460px, 100%); }
-        .settings { grid-template-columns: 1fr; }
-      }
       .settings label { display: grid; grid-template-columns: 1fr 30% 52px; align-items: center; column-gap: 8px; }
       .settings label:has(input[type=checkbox]) { grid-template-columns: 1fr auto auto; }
       .settings output { grid-column: 3; grid-row: 1; text-align: right; color: var(--ice); font-variant-numeric: tabular-nums; }
@@ -266,22 +263,25 @@
           <dt><kbd>F</kbd></dt><dd>Glajenje robov</dd>
         </dl>
         <div class="settings">
-          <section>
-            <h2>Pogled</h2>
+          <div role="tablist" aria-label="Skupine nastavitev">
+            <button role="tab" id="tab-view" aria-controls="settings-view" aria-selected="true">Pogled</button>
+            <button role="tab" id="tab-game" aria-controls="settings-game" aria-selected="false" tabindex="-1">Igra</button>
+            <button role="tab" id="tab-effects" aria-controls="settings-effects" aria-selected="false" tabindex="-1">Učinki</button>
+            <button role="tab" id="tab-graphics" aria-controls="settings-graphics" aria-selected="false" tabindex="-1">Grafika</button>
+          </div>
+          <section role="tabpanel" id="settings-view" aria-labelledby="tab-view">
             <label>Občutljivost miške <output id="sensitivity-value"></output><input id="sensitivity" type="range"></label>
             <label>Povečava (Q) <output id="zoom-value"></output><input id="zoom" type="range"></label>
             <label>Vidno polje <output id="fov-value"></output><input id="fov" type="range"></label>
             <label>Širši pogled v teku <output id="sprintFov-value"></output><input id="sprintFov" type="range"></label>
           </section>
-          <section>
-            <h2>Igra</h2>
+          <section role="tabpanel" id="settings-game" aria-labelledby="tab-game" hidden>
             <label>Zvočni učinki <input id="sound" type="checkbox"></label>
             <label>Prikaži čas <input id="timer" type="checkbox"></label>
             <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
             <label>Animacija in iskre laserjev <input id="laserEffects" type="checkbox"></label>
           </section>
-          <section>
-            <h2>Obdelava slike</h2>
+          <section role="tabpanel" id="settings-effects" aria-labelledby="tab-effects" hidden>
             <label>Naknadna obdelava <input id="postProcessing" type="checkbox"></label>
             <label>Glajenje robov <select id="antiAliasing" data-post>
               <option value="OFF">IZKLOP</option><option value="FXAA">FXAA</option><option value="MSAA">4× MSAA</option>
@@ -291,8 +291,7 @@
             <label>Senčenje stikov (SSAO) <input id="ssao" type="checkbox" data-post></label>
             <label>Temnenje robov <input id="vignette" type="checkbox" data-post></label>
           </section>
-          <section>
-            <h2>Svetloba in površine</h2>
+          <section role="tabpanel" id="settings-graphics" aria-labelledby="tab-graphics" hidden>
             <label>Mehke sence (PCF) <input id="shadows" type="checkbox"></label>
             <label>Globinska megla <input id="fog" type="checkbox"></label>
             <label>Odsevi <input id="reflections" type="checkbox"></label>
