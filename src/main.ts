@@ -24,8 +24,6 @@ import type { Scene } from "./Scene.ts";
 // Longest simulated step. A longer gap (stalled tab, debugger) is not replayed,
 // so the player cannot tunnel through floors or doors after a hitch.
 const maxFrameTime = 0.1;
-// After the keypad closes, give the browser time to recapture the mouse before pausing.
-const pointerLockGrace = 400;
 
 type GameState = "loading" | "menu" | "playing" | "ended" | "error";
 
@@ -110,7 +108,18 @@ async function start() {
 
 function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) {
     initializeCameraControls(canvas);
-    const keypad = createKeypadDialog(scene, canvas);
+    // Escape may not grant the user activation needed to lock the mouse again.
+    // Stay in gameplay until capture succeeds or the player explicitly pauses.
+    let returningFromKeypad = false;
+    function recaptureMouse() {
+        returningFromKeypad = true;
+        try {
+            canvas.requestPointerLock()?.catch(() => canvas.focus());
+        } catch {
+            canvas.focus();
+        }
+    }
+    const keypad = createKeypadDialog(scene, canvas, recaptureMouse);
 
     const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
     const camera = cameraEntity?.getComponent(Camera);
@@ -182,6 +191,9 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             pause();
             return;
         }
+        if (returningFromKeypad && /^(Key[WASD]|Space)$/.test(event.code)) {
+            recaptureMouse();
+        }
         if (event.code === "KeyP") {
             renderState.postProcessing = !renderState.postProcessing;
         } else if (event.code === "KeyF" && renderState.postProcessing) {
@@ -197,7 +209,6 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
 
     // Menu, pause and pointer capture.
     let elapsed = 0;
-    let lastKeypadOpen = -Infinity;
 
     function capturePointer() {
         enableSound(settings.sound);
@@ -212,6 +223,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
 
     function showMenu(mode: "start" | "pause") {
         if (state === "error") return;
+        returningFromKeypad = false;
         state = "menu";
         camera!.zoom = 1;
         camera!.sprint = 0;
@@ -226,7 +238,8 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     }
 
     document.addEventListener("pointerlockchange", () => {
-        if (!document.pointerLockElement && !keypad.isOpen && performance.now() - lastKeypadOpen > pointerLockGrace) pause();
+        if (document.pointerLockElement === canvas) returningFromKeypad = false;
+        else if (!returningFromKeypad) pause();
         if (document.pointerLockElement === canvas && state === "menu") {
             state = "playing";
             lastTime = undefined;
@@ -301,24 +314,15 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         };
     }
 
-    function step(dt: number, now: number) {
+    function step(dt: number) {
         if (state !== "playing") {
             return;
         }
         elapsed += dt;
-        if (keypad.isOpen) {
-            lastKeypadOpen = now;
-            return;
-        }
-        // Esc, a lost tab or a refused recapture releases the mouse: pause instead of playing blind.
-        if (document.pointerLockElement !== canvas && now - lastKeypadOpen > pointerLockGrace) {
-            showMenu("pause");
-            return;
-        }
+        if (keypad.isOpen) return;
 
         const action = updateGame(scene, Math.min(maxFrameTime, dt));
         if (action === "openKeypad") {
-            lastKeypadOpen = now;
             camera!.zoom = 1;
             camera!.sprint = 0;
             keypad.open();
@@ -346,7 +350,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
                 requestAnimationFrame(frame);
                 return;
             }
-            step(dt, timestamp);
+            step(dt);
             redraw = false;
             // The keypad edits model transforms while the simulation is paused.
             computeTransforms(scene);

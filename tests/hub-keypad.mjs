@@ -225,7 +225,8 @@ const dialog = {
     close() { this.open = false; }
 };
 globalThis.document = { querySelector: () => dialog };
-const keypad = createKeypadDialog(scene, {});
+let returnsToGame = 0;
+const keypad = createKeypadDialog(scene, {}, () => returnsToGame++);
 const press = key => handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
 keypad.open();
 handlers.click({ target: { closest: () => ({ dataset: { key: 'part1' } }) } });
@@ -234,7 +235,10 @@ assert(visible(hubDigits) && visible(storageRow) && !visible(powerDigits));
 assert(!visible('R02_FourDigitKeypad__Keypad4_Digit_3'));
 assert(visible('R02_FourDigitKeypad__Keypad4_Digit_4'));
 press('6');
-press('Escape');
+let consumed = false;
+handlers.keydown({ key: 'Escape', preventDefault() {}, stopPropagation() { consumed = true; } });
+assert(consumed && !keypad.isOpen, 'Escape closes the keypad without reaching the pause shortcut');
+assert.equal(returnsToGame, 1);
 keypad.open();
 assert.equal(slots[1].textContent, '36', 'Storage can be filled first');
 press('7');

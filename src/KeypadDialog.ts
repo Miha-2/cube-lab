@@ -3,7 +3,7 @@ import type { Scene } from "./Scene.ts";
 import { setGameInputPaused } from "./systems/GameSystem.ts";
 import { getKeypadInteractionTarget, submitKeypadCode } from "./systems/HubSystem.ts";
 
-export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
+export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onClose: () => void) {
     const dialog = document.querySelector<HTMLDialogElement>("#keypad")!;
     const title = dialog.querySelector<HTMLElement>("#keypad-title")!;
     const labels = dialog.querySelectorAll<HTMLElement>(".keypad-digits small");
@@ -18,7 +18,6 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     let locked = false;
     let unpowered = false;
     let lockMessage = "";
-    let restoreLock = false;
 
     function display(message = "") {
         const value = digits.map(group => (group + "  ").slice(0, width)).join("");
@@ -39,7 +38,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
     function close() {
         dialog.close();
         setGameInputPaused(false);
-        if (restoreLock) canvas.requestPointerLock()?.catch(() => canvas.focus());
+        onClose();
     }
 
     function input(key: string) {
@@ -125,9 +124,8 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement) {
             part = empty < 0 ? digits.length - 1 : empty;
             display();
             setGameInputPaused(true);
-            restoreLock = document.pointerLockElement === canvas;
-            if (restoreLock) document.exitPointerLock();
             dialog.showModal();
+            if (document.pointerLockElement === canvas) document.exitPointerLock();
         }
     };
 }
