@@ -154,7 +154,7 @@ function updateVerticalPosition(
     return nextY;
 }
 
-function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
+function updateCameraMovement(scene: Scene, transform: Transform, camera: Camera | undefined, dt: number) {
     if (dt <= 0) return;
 
     const forwardInput = Number(heldKeys.has("KeyW")) - Number(heldKeys.has("KeyS"));
@@ -172,9 +172,20 @@ function updateCameraMovement(scene: Scene, transform: Transform, dt: number) {
     const sprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
     // Split fast moves into short collision checks. Apply the moving deck shift just once.
     const count = sprint ? Math.ceil(dt * 60) : 1;
-    const shift = bridgeShift(scene, transform.location, playerHalfWidth, playerEyeHeight, playerHalfWidth);
+    const start = transform.location;
+    const shift = bridgeShift(scene, start, playerHalfWidth, playerEyeHeight, playerHalfWidth);
     for (let i = 0; i < count; i++) {
         movePlayer(scene, transform, dt / count, direction, sprint, i === 0 ? shift : 0);
+    }
+    if (camera) {
+        // Ignore platform travel and pushing against a wall. Zoom takes priority.
+        const dx = transform.location[0] - start[0] - shift;
+        const dz = transform.location[2] - start[2];
+        const running = sprint && !heldKeys.has("KeyQ") && camera.zoom === 1 &&
+            Math.hypot(dx, dz) > cameraSpeed * dt * 1.01;
+        const target = running ? 1 : 0;
+        const rate = running ? 5 : 7;
+        camera.sprint += Math.sign(target - camera.sprint) * Math.min(Math.abs(target - camera.sprint), rate * dt);
     }
 }
 
@@ -234,8 +245,9 @@ export function updateGame(scene: Scene, dt: number) {
     const transform = player?.getComponent(Transform);
     if (!transform) return;
 
-    updateCameraLook(transform, player?.getComponent(Camera), dt);
-    updateCameraMovement(scene, transform, dt);
+    const camera = player?.getComponent(Camera);
+    updateCameraLook(transform, camera, dt);
+    updateCameraMovement(scene, transform, camera, dt);
 
     const [x, y, z] = transform.location;
     // A single E press can only activate one target.

@@ -5,7 +5,7 @@ import type { Scene } from "../Scene.ts";
 // A system that renders the given scene.
 // state: render state
 // scene: the scene
-export function render(state: RenderState, scene: Scene) {
+export function render(state: RenderState, scene: Scene, sprint = 0) {
     const canvas = state.context.getCurrentTexture().createView({ format: state.canvasViewFormat });
     const postProcessing = state.postProcessing;
     const msaa = state.getMultisampleTargets();
@@ -44,6 +44,6 @@ export function render(state: RenderState, scene: Scene) {
     state.litRenderer?.render(renderPass, scene, msaa ? "msaa" : postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA");
+    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA", sprint);
     state.device.queue.submit([commandEncoder.finish()]);
 }

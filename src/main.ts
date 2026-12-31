@@ -214,6 +214,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         if (state === "error") return;
         state = "menu";
         camera!.zoom = 1;
+        camera!.sprint = 0;
         setGameInputPaused(true);
         overlay.showMenu(mode, elapsed, capturePointer);
     }
@@ -319,6 +320,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         if (action === "openKeypad") {
             lastKeypadOpen = now;
             camera!.zoom = 1;
+            camera!.sprint = 0;
             keypad.open();
         }
         if (reachedExit(cameraTransform!.location, exitBounds!)) {
@@ -350,7 +352,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             computeTransforms(scene);
             computeSkins(scene);
             updateBuffers(renderState, scene, elapsed);
-            render(renderState, scene);
+            render(renderState, scene, camera!.sprint);
             if (state === "playing" && !keypad.isOpen) {
                 updateFPS(timestamp);
                 drawHud(elapsed, camera!.zoom, prompt, settings.showStats ? stats : "", fps);

@@ -2,6 +2,8 @@
 @group(0) @binding(1) var source: texture_2d<f32>;
 @group(0) @binding(2) var scene: texture_2d<f32>;
 
+@group(0) @binding(3) var<uniform> sprint: f32;
+
 const bloomStrength = 0.28;
 const vignetteStrength = 0.07;
 
@@ -91,11 +93,20 @@ fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
 
 fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
     let glow = textureSampleLevel(source, linearSampler, input.uv, 0.0).rgb;
-    let color = pixel.rgb + glow * bloomStrength;
+    let offset = input.uv - vec2f(0.5);
+    var color = pixel.rgb;
+    // Short radial streaks at the periphery, leaving the reticle and clues sharp.
+    let amount = sprint * smoothstep(0.045, 0.32, dot(offset, offset));
+    if (amount > 0.0) {
+        let step = offset * amount * 0.003;
+        let near = sampleScene(input.uv - step) + sampleScene(input.uv + step);
+        let far = sampleScene(input.uv - 2.0 * step) + sampleScene(input.uv + 2.0 * step);
+        color = mix(color, (near * 2.0 + far) / 6.0, 0.63 * amount);
+    }
+    color += glow * bloomStrength;
     // Tone map the combined light once, preserving RGB ratios.
     let peak = max(color.r, max(color.g, color.b));
     // Fade toward the corners after tone mapping, keeping the centre clear.
-    let offset = input.uv - vec2f(0.5);
     let vignette = 1.0 - vignetteStrength * smoothstep(0.08, 0.5, dot(offset, offset));
     return vec4f(color / (1.0 + peak) * vignette, pixel.a);
 }

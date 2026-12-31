@@ -7,6 +7,8 @@ export class BloomRenderer {
     private readonly vertical: GPURenderPipeline;
     private readonly composite: GPURenderPipeline;
     private readonly compositeFXAA: GPURenderPipeline;
+    private readonly sprintBuffer: GPUBuffer;
+    private readonly sprint = new Float32Array(1);
     private readonly sampler: GPUSampler;
     private targets: ReturnType<BloomRenderer["createTargets"]>;
 
@@ -22,6 +24,9 @@ export class BloomRenderer {
         this.vertical = pipeline('blurVertical', this.format);
         this.composite = pipeline('composite', canvasFormat);
         this.compositeFXAA = pipeline('compositeFXAA', canvasFormat);
+        this.sprintBuffer = device.createBuffer({
+            size: 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+        });
         this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
         this.targets = this.createTargets(width, height);
     }
@@ -47,7 +52,10 @@ export class BloomRenderer {
                 { binding: 0, resource: this.sampler },
                 { binding: 1, resource: source }
             ];
-            if (sceneColor) entries.push({ binding: 2, resource: sceneColor });
+            if (sceneColor) entries.push(
+                { binding: 2, resource: sceneColor },
+                { binding: 3, resource: { buffer: this.sprintBuffer } }
+            );
             return this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
         };
         return {
@@ -69,7 +77,11 @@ export class BloomRenderer {
         this.targets = this.createTargets(width, height);
     }
 
-    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean) {
+    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean, sprint: number) {
+        if (this.sprint[0] !== sprint) {
+            this.sprint[0] = sprint;
+            this.device.queue.writeBuffer(this.sprintBuffer, 0, this.sprint);
+        }
         const draw = (pipeline: GPURenderPipeline, group: GPUBindGroup, view: GPUTextureView) => {
             const pass = encoder.beginRenderPass({
                 label: pipeline.label,
