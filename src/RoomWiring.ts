@@ -14,7 +14,8 @@ export function connectRoomWiring(map: GlTF) {
         });
         roots.push(nodes.push({
             name, children, translation, rotation, scale,
-            extras: { signal_id: name, signal_source: source.extras?.signal_id }
+            // Laser signals are registered by node name in initializeLasers.
+            extras: { signal_id: name, signal_source: source.extras?.signal_id ?? source.name }
         }) - 1);
     };
 
@@ -27,11 +28,53 @@ export function connectRoomWiring(map: GlTF) {
             [length, 1, corner ? length : 1]);
     };
 
-    // Keep the cable meshes as templates for other rooms, but omit their Power instances.
+    // Keep the cable meshes as templates, removing the old plate-to-plate circuit.
     for (let i = roots.length - 1; i >= 0; i--) {
         const name = nodes[roots[i]].name ?? "";
         if (/^R0[34]_PlateCable_/.test(name) || name === "R07_Cube_01") roots.splice(i, 1);
     }
+
+    // Each input lights its own run, even when the door needs a second input.
+    const entrance = find("R03_D1");
+    const firstDoor = entrance?.translation;
+    const receiver1 = find("R03_LaserReceiver")?.translation;
+    const laser1 = find("R03_LaserBeam");
+    if (firstDoor && receiver1 && laser1) {
+        cable("R03_LaserToDoor", laser1, "x", (receiver1[0] + firstDoor[0]) / 2, receiver1[2],
+            receiver1[0] - firstDoor[0]);
+    }
+
+    // Return the latch to the back of D1 along the perimeter, clear of the plate.
+    const lever = find("R04_FreestandingLever");
+    if (firstDoor && lever?.translation) {
+        const [x, , z] = lever.translation;
+        const wallZ = -10.45;
+        const turnX = firstDoor[0] - 1.15;
+        const jambZ = firstDoor[2] + 1.2;
+        cable("R04_LatchLead", lever, "z", x, (z + wallZ - 0.5) / 2, wallZ - z - 0.5);
+        cable("R04_LatchTurn", lever, "corner", x, wallZ, 1, -Math.PI / 2);
+        cable("R04_LatchWall", lever, "x", (x + turnX) / 2, wallZ, turnX - x - 1);
+        cable("R04_LatchReturn", lever, "corner", turnX, wallZ, 1, 0);
+        cable("R04_LatchFeed", lever, "z", turnX, (wallZ + jambZ) / 2, wallZ - jambZ - 1);
+        cable("R04_LatchElbow", lever, "corner", turnX, jambZ, 1, Math.PI);
+        cable("R04_LatchToDoor", lever, "x", (turnX + 0.5 + firstDoor[0]) / 2, jambZ, firstDoor[0] - turnX - 0.5);
+    }
+
+    // Feed opposite jambs of D2. Neither line passes through the beam or the other input.
+    const door = find("R04_ExitDoor");
+    const feedDoor = (name: string, source: Node | undefined, device: Node | undefined, side: 1 | -1) => {
+        if (!door?.translation || !source || !device?.translation) return;
+        const [x, , z] = device.translation;
+        const [doorX, , doorZ] = door.translation;
+        const jambZ = doorZ + side * 1.2;
+        const endZ = jambZ + side * 0.5;
+        cable(name + "Lead", source, "z", x, (z + endZ) / 2, Math.abs(z - endZ));
+        cable(name + "Turn", source, "corner", x, jambZ, 1, side > 0 ? Math.PI / 2 : 0);
+        cable(name + "ToDoor", source, "x", (x - 0.5 + doorX) / 2, jambZ, x - 0.5 - doorX);
+    };
+    const plate = find("R04_PressurePlate");
+    feedDoor("R04_Plate", plate, plate, 1);
+    feedDoor("R04_Laser", find("R04_LaserBeam"), find("R04_LaserReceiver"), -1);
 
     // The wall lever lacks the housing proxy used for E interaction on floor levers.
     const wallLever = find("R09_WallLever");
@@ -106,11 +149,12 @@ export function connectRoomWiring(map: GlTF) {
         floor.scale[0] = endZ - z - elbow;
     }
 
-    const door = find("R04_ExitDoor");
-    for (const index of door?.children ?? []) {
-        const light = nodes[index];
-        if (light.name?.includes("__Door_Indicator_")) {
-            light.extras = { ...light.extras, state_indicator: "red" };
+    for (const gate of [entrance, door]) {
+        for (const index of gate?.children ?? []) {
+            const light = nodes[index];
+            if (light.name?.includes("__Door_Indicator_")) {
+                light.extras = { ...light.extras, state_indicator: "red" };
+            }
         }
     }
 }
