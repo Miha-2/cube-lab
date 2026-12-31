@@ -84,17 +84,79 @@
         font-weight: 700;
       }
 
-      .ending-screen:not([hidden]) {
+      #overlay {
         position: fixed;
         inset: 0;
+        z-index: 10;
         display: grid;
         place-items: center;
         padding: 24px;
-        background: #101820;
-        color: #8eebff;
-        text-align: center;
-        font: 700 clamp(1.25rem, 3vw, 2.5rem) / 1.2 system-ui, sans-serif;
+        background: radial-gradient(circle at 50% 35%, #12283580, #050b10e8 70%);
+        color: #eefaff;
+        font: 500 15px/1.45 system-ui, sans-serif;
+        overflow: auto;
       }
+      #overlay:has(#play:disabled) { background: #0b141c; }
+      .panel button:disabled { opacity: .5; cursor: wait; }
+      #overlay[hidden] { display: none; }
+      .panel {
+        box-sizing: border-box;
+        width: min(460px, 100%);
+        padding: 28px 30px 26px;
+        border: 1px solid #2f4b5c;
+        border-top: 3px solid #65ebff;
+        border-radius: 14px;
+        background: #0f1b25f2;
+        box-shadow: 0 20px 80px #000a;
+      }
+      .panel[hidden] { display: none; }
+      .panel h1 {
+        margin: 0;
+        font-size: clamp(30px, 5vw, 42px);
+        letter-spacing: 0.12em;
+        color: #8eebff;
+        text-shadow: 0 0 18px #3fd6ff66;
+      }
+      .panel h1 + p { margin: 4px 0 20px; color: #9fb8c6; }
+      .panel h2 { margin: 22px 0 8px; font-size: 13px; letter-spacing: 0.14em; color: #ffbd52; text-transform: uppercase; }
+      .panel button {
+        padding: 10px 18px;
+        border: 1px solid #3c5264;
+        border-radius: 8px;
+        background: #1d3040;
+        color: inherit;
+        font: 600 15px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .panel button.primary { background: #75e8fa; border-color: #75e8fa; color: #0c202a; }
+      .panel button:hover { filter: brightness(1.15); }
+      .panel button:focus-visible, .panel input:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+      .controls { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; }
+      .controls dt { white-space: nowrap; }
+      .controls dd { margin: 0; color: #b7cbd7; }
+      .panel kbd {
+        display: inline-block;
+        min-width: 1.2em;
+        padding: 0 5px;
+        border: 1px solid #5d7a8c;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        font: 600 12px/1.6 system-ui, sans-serif;
+        text-align: center;
+      }
+      .settings { display: grid; gap: 10px; }
+      .settings label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+      .settings input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: #65ebff; }
+      .settings output { color: #8eebff; font-variant-numeric: tabular-nums; }
+      .settings input[type=checkbox] { width: 18px; height: 18px; accent-color: #65ebff; }
+      .stat { margin: 6px 0 0; font-size: 18px; }
+      .stat strong { color: #8eebff; font-variant-numeric: tabular-nums; }
+      .record { color: #6dff8a; font-weight: 700; }
+      body:has(#overlay:not([hidden])) .crosshair,
+      body:has(#overlay:not([hidden])) #interaction-hint,
+      body:has(#overlay:not([hidden])) #render-stats { visibility: hidden; }
+      #render-stats[hidden] { display: none; }
       #keypad {
         box-sizing: border-box;
         width: min(374px, calc(100vw - 24px));
@@ -165,9 +227,42 @@
     <div id="interaction-hint" class="interaction-hint" hidden>
       <kbd>E</kbd> <span id="interaction-action">Poberi</span>
     </div>
-    <section id="ending-screen" class="ending-screen" aria-labelledby="ending-title" tabindex="-1" hidden>
-      <h1 id="ending-title">Pobegnil si!</h1>
-    </section>
+    <div id="overlay">
+      <section id="menu-panel" class="panel" aria-labelledby="menu-title">
+        <h1 id="menu-title">CUBE LAB</h1>
+        <p id="menu-subtitle">Ujet si v laboratoriju. Reši uganke s kockami, ročicami in kodami ter poišči izhod.</p>
+        <h2>Upravljanje</h2>
+        <dl class="controls">
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>hoja</dd>
+          <dt>Miška</dt><dd>razgled</dd>
+          <dt><kbd>Space</kbd></dt><dd>skok</dd>
+          <dt><kbd>E</kbd></dt><dd>poberi/odloži kocko, ročica, tipkovnica</dd>
+          <dt><kbd>Esc</kbd></dt><dd>sprosti miško</dd>
+          <dt><kbd>P</kbd> / <kbd>F</kbd></dt><dd>učinki slike / glajenje robov</dd>
+        </dl>
+        <h2>Nastavitve</h2>
+        <div class="settings">
+          <label>Občutljivost miške <output id="sensitivity-value"></output>
+            <input id="sensitivity" type="range"></label>
+          <label>Vidno polje <output id="fov-value"></output>
+            <input id="fov" type="range"></label>
+          <label>Obrni os Y <input id="invert-y" type="checkbox"></label>
+          <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
+        </div>
+        <div class="actions">
+          <button id="play" class="primary" disabled>Začni igro</button>
+        </div>
+      </section>
+
+      <section id="ending-panel" class="panel" aria-labelledby="ending-title" tabindex="-1" hidden>
+        <h1 id="ending-title">POBEG USPEL!</h1>
+        <p>Odklenil si izhod in pobegnil iz laboratorija.</p>
+        <p class="stat">Tvoj čas: <strong id="ending-time"></strong></p>
+        <p class="stat" id="ending-best"></p>
+        <div class="actions"><button id="play-again" class="primary">Igraj znova</button></div>
+      </section>
+
+    </div>
     <dialog id="keypad" aria-labelledby="keypad-title">
       <header>
         <h2 id="keypad-title" tabindex="-1" autofocus>Osrednja vrata</h2>

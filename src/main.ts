@@ -10,13 +10,15 @@ import { Transform } from "./components/Transform.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { createStarterScene } from "./StarterScene.ts";
 import { getWorldBoxBounds } from "./systems/BoxCollisionSystem.ts";
-import { initializeCameraControls, reachedExit, updateGame } from "./systems/GameSystem.ts";
+import { initializeCameraControls, reachedExit, setGameInputPaused, setLookSettings, updateGame } from "./systems/GameSystem.ts";
 import { getCubeInteractionTarget } from "./systems/CubeCarrySystem.ts";
 import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
 import { createKeypadDialog } from "./KeypadDialog.ts";
+import { createOverlay } from "./Overlay.ts";
+import { loadBestTime, loadSettings, recordTime, saveSettings, type Settings } from "./Settings.ts";
 
-
+setGameInputPaused(true);
 // Create sample scene
 
 const scene = await createStarterScene();
@@ -91,7 +93,7 @@ resize();
 
 const interactionHint = document.getElementById("interaction-hint");
 const interactionAction = document.getElementById("interaction-action");
-const endingScreen = document.getElementById("ending-screen");
+
 const postProcessingHint = document.getElementById("post-processing")!;
 const fpsHint = document.getElementById("fps")!;
 let sampleStart: number | undefined;
@@ -127,7 +129,7 @@ function updatePostProcessingHint() {
 updatePostProcessingHint();
 window.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (keypad.isOpen || (endingScreen && !endingScreen.hidden)) return;
+    if (keypad.isOpen || overlay.visible) return;
     if (event.code === "KeyP") {
         renderState.postProcessing = !renderState.postProcessing;
     } else if (event.code === "KeyF" && renderState.postProcessing) {
@@ -198,7 +200,21 @@ function updateInteractionHint(action: ReturnType<typeof updateGame>) {
     interactionHint.hidden = false;
 }
 
-let lastTime = performance.now();
+function applySettings(settings: Settings) {
+    setLookSettings(settings.sensitivity, settings.invertY);
+    if (renderCamera) renderCamera.fovy = settings.fov * Math.PI / 180;
+    document.getElementById("render-stats")!.hidden = !settings.showStats;
+}
+
+const settings = loadSettings();
+applySettings(settings);
+const overlay = createOverlay(settings, next => {
+    applySettings(next);
+    saveSettings(next);
+});
+
+let lastTime = 0;
+let started = 0;
 function update(timestamp: number) {
     if (!scene) {
         return;
@@ -215,10 +231,11 @@ function update(timestamp: number) {
 
     const action = updateGame(scene, dt);
     if (action === "openKeypad") keypad.open();
-    if (endingScreen && exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {
+    if (exitBounds && renderCameraTransform && reachedExit(renderCameraTransform.location, exitBounds)) {
         if (document.pointerLockElement === canvas) document.exitPointerLock();
-        endingScreen.hidden = false;
-        endingScreen.focus();
+        setGameInputPaused(true);
+        const elapsed = (timestamp - started) / 1000;
+        overlay.showEnding(elapsed, loadBestTime(), recordTime(elapsed));
         return;
     }
     computeTransforms(scene);
@@ -232,4 +249,12 @@ function update(timestamp: number) {
     requestAnimationFrame(update);
 }
 
-requestAnimationFrame(update);
+// Render the scene behind the menu without advancing the simulation.
+updateBuffers(renderState, scene);
+render(renderState, scene);
+overlay.showMenu(() => {
+    setGameInputPaused(false);
+    canvas.requestPointerLock?.()?.catch(() => canvas.focus());
+    started = lastTime = performance.now();
+    requestAnimationFrame(update);
+});
