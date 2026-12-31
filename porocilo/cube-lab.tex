@@ -28,11 +28,32 @@ pdftitle={Cube Lab – pobeg iz laboratorija},pdfauthor={\avtorji},pdflang=sl-SI
 \newcommand{\doi}[2]{\href{https://doi.org/#1}{\emph{#2}}}
 \begin{document}
 \color{ink}
-\vrh{Cube Lab}
-{\sffamily\Large Pobeg iz laboratorija\par}
-{\sffamily Računalniška grafika in tehnologija iger\quad / \quad Seminarsko poročilo\par}
-{\sffamily\bfseries\color{sea}\avtorji\par}
-\vspace{2mm}
+\pdfbookmark[1]{Cube Lab}{naslovnica}
+\begingroup
+\centering\sffamily
+{\large Računalniška grafika in tehnologija iger\par}
+\vspace{4mm}
+{\color{sea}\hrule height 1pt}
+\vfill
+% Znak iz cube.svg v koordinatah PDF.
+\makebox[112bp]{\rule{0pt}{112bp}\pdfliteral{q 1 0 0 -1 -50 112 cm
+0 .424 .463 RG 0 .424 .463 rg 5.5 w 1 j
+50 5 m 94 30.5 l 94 81.5 l 50 107 l 6 81.5 l 6 30.5 l h S
+6 30.5 m 50 56 l 94 30.5 l 50 56 m 50 107 l S
+50 17 m 73.3 30.5 l 50 44 l 26.7 30.5 l h f Q}}\par
+\vspace{7mm}
+{\fontsize{48}{54}\selectfont\bfseries Cube Lab\par}
+{\fontsize{21}{26}\selectfont Pobeg iz laboratorija\par}
+\vspace{6mm}
+{\large\color{sea}Seminarsko poročilo\par}
+\vfill
+{\color{sea}\hrule height 1pt}
+\vspace{4mm}
+{\small\bfseries\color{sea}AVTORJI\par}
+{\large\avtorji\par}
+\endgroup
+\newpage
+\vrh{Uvod}
 \slika{lab}{Začetna soba. Svetleče stranice ločijo premično kocko od sivih tal in sten. Na vrhu sta čas igranja in število sličic na sekundo.}
 
 \tema{Zasnova in cilj igre}
