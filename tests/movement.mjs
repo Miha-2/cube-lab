@@ -68,7 +68,7 @@ close(Math.hypot(camera.location[0] - 3, camera.location[2] + 4), 1.05);
 
 updateGame(scene, 0.1);
 close(lens.sprint, 1);
-close(lens.perspectiveProjection[5], 1 / Math.tan(87 * Math.PI / 360));
+close(lens.perspectiveProjection[5], 1 / Math.tan(90 * Math.PI / 360));
 key('ShiftRight', false);
 updateGame(scene, 0.1);
 updateGame(scene, 0.1);

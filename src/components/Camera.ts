@@ -91,7 +91,7 @@ export class Camera implements Component {
         if (this._isDirty) {
             mat4.perspectiveZO(
                 this._perspectiveMatrix,
-                this._fovy + this._sprint * (7 * Math.PI / 180),
+                this._fovy + this._sprint * (10 * Math.PI / 180),
                 this._aspect,
                 this._near,
                 this._far

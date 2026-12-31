@@ -1,3 +1,4 @@
+import type { Camera } from "../components/Camera.ts";
 import type { RenderState } from "../RenderState.ts";
 import type { Scene } from "../Scene.ts";
 
@@ -5,7 +6,7 @@ import type { Scene } from "../Scene.ts";
 // A system that renders the given scene.
 // state: render state
 // scene: the scene
-export function render(state: RenderState, scene: Scene, sprint = 0) {
+export function render(state: RenderState, scene: Scene, camera: Camera) {
     const canvas = state.context.getCurrentTexture().createView({ format: state.canvasViewFormat });
     const postProcessing = state.postProcessing;
     const msaa = state.getMultisampleTargets();
@@ -13,6 +14,7 @@ export function render(state: RenderState, scene: Scene, sprint = 0) {
 
     const commandEncoder = state.device.createCommandEncoder();
 
+    state.litRenderer?.shadows.render(commandEncoder);
     state.litRenderer?.sparks.update(commandEncoder, scene);
     const colors: GPURenderPassColorAttachment[] = [{
         view: msaa?.scene.view ?? (postProcessing ? state.bloom.sceneView : canvas),
@@ -44,6 +46,6 @@ export function render(state: RenderState, scene: Scene, sprint = 0) {
     state.litRenderer?.render(renderPass, scene, msaa ? "msaa" : postProcessing ? "hdr" : "direct");
 
     renderPass.end();
-    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA", sprint);
+    if (postProcessing) state.bloom.render(commandEncoder, canvas, state.antiAliasing === "FXAA", camera);
     state.device.queue.submit([commandEncoder.finish()]);
 }

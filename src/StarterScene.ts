@@ -29,7 +29,7 @@ function addOverheadLight(scene: Scene) {
     source.name = "Overhead fill";
     const light = new Light(LightType.Directional);
     light.color = [0.68, 0.84, 1];
-    light.intensity = 0.16;
+    light.intensity = 0.44;
     const transform = new Transform(TransformType.Free);
     transform.rotation = quat.fromEuler(quat.create(), -55, 35, 0);
     source.addComponent(transform);

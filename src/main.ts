@@ -352,7 +352,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             computeTransforms(scene);
             computeSkins(scene);
             updateBuffers(renderState, scene, elapsed);
-            render(renderState, scene, camera!.sprint);
+            render(renderState, scene, camera!);
             if (state === "playing" && !keypad.isOpen) {
                 updateFPS(timestamp);
                 drawHud(elapsed, camera!.zoom, prompt, settings.showStats ? stats : "", fps);

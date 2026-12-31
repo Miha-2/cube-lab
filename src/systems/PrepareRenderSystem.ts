@@ -58,6 +58,10 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
         environment.bounds
     );
     const reflectionScene = createReflectionScene(scene);
+    // Initialise depth before the reflection probes sample the overhead light.
+    const encoder = state.device.createCommandEncoder();
+    renderer.shadows.render(encoder);
+    state.device.queue.submit([encoder.finish()]);
     captureEnvironment(state, environment, cameraBuffer, (pass, projection, faceView) => {
         renderer.render(pass, reflectionScene, "hdr", projection, faceView);
     });

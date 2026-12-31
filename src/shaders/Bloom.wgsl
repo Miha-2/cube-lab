@@ -2,7 +2,9 @@
 @group(0) @binding(1) var source: texture_2d<f32>;
 @group(0) @binding(2) var scene: texture_2d<f32>;
 
-@group(0) @binding(3) var<uniform> sprint: f32;
+// Inverse projection scales and intensity of the sprint effect.
+@group(0) @binding(3) var<uniform> view: vec4f;
+@group(0) @binding(4) var ambient: texture_2d<f32>;
 
 const bloomStrength = 0.28;
 const vignetteStrength = 0.07;
@@ -16,6 +18,44 @@ struct ScreenVertex {
 fn fullscreen(@builtin(vertex_index) index: u32) -> ScreenVertex {
     let uv = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
     return ScreenVertex(vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0), uv);
+}
+
+fn viewPoint(pixel: vec2i, dimensions: vec2i) -> vec3f {
+    let p = clamp(pixel, vec2i(0), dimensions - 1);
+    let uv = (vec2f(p) + 0.5) / vec2f(dimensions);
+    let depth = textureLoad(scene, p, 0).a;
+    return vec3f((uv * 2.0 - 1.0) * view.xy, -1.0) * depth;
+}
+
+// Pick the nearer neighbour on each axis to avoid spanning depth discontinuities.
+fn shorter(a: vec3f, b: vec3f) -> vec3f {
+    return select(a, b, dot(b,b) < dot(a,a));
+}
+
+@fragment
+fn occlusion(input: ScreenVertex) -> @location(0) f32 {
+    let size = vec2i(textureDimensions(scene));
+    let p = vec2i(input.uv * vec2f(size));
+    let center = viewPoint(p, size);
+    // A three-pixel baseline suppresses half-float depth quantisation on flat walls.
+    let dx = shorter(viewPoint(p + vec2i(3,0), size) - center, center - viewPoint(p - vec2i(3,0), size));
+    let dy = shorter(viewPoint(p + vec2i(0,3), size) - center, center - viewPoint(p - vec2i(0,3), size));
+    let n = cross(dx, dy);
+    let normal = n * inverseSqrt(max(1e-18, dot(n,n)));
+    // Project a 45 cm sampling radius into pixels. Rotate the spiral between pixels.
+    let radius = clamp(0.45 * f32(size.y) / (-2.0 * center.z * view.y), 3.0, 76.0);
+    let angle = 6.283185 * fract(52.982 * fract(dot(input.position.xy, vec2f(0.06711, 0.00584))));
+    var direction = vec2f(cos(angle), sin(angle));
+    var sum = 0.0;
+    for (var i = 0; i < 12; i++) {
+        let scale = (f32(i) + 1.0) / 12.0;
+        let delta = viewPoint(p + vec2i(round(direction * radius * scale)), size) - center;
+        let distance = max(0.001, length(delta));
+        let facing = max(0.0, (dot(normal, delta) + center.z * 0.001) / distance - 0.085);
+        sum += facing * (1.0 - smoothstep(0.08, 0.45, distance));
+        direction = mat2x2f(-0.73737, 0.67549, -0.67549, -0.73737) * direction;
+    }
+    return 1.0 - min(0.52, 2.4 * sum / 12.0);
 }
 
 // Pair adjacent Gaussian weights in a single linearly filtered sample.
@@ -94,19 +134,29 @@ fn fxaa(uv: vec2f, center: vec3f) -> vec3f {
 fn finishFrame(input: ScreenVertex, pixel: vec4f) -> vec4f {
     let glow = textureSampleLevel(source, linearSampler, input.uv, 0.0).rgb;
     let offset = input.uv - vec2f(0.5);
+    let halfTexel = 0.5 / vec2f(textureDimensions(ambient));
+    let ao = 0.25 * (textureSampleLevel(ambient, linearSampler, input.uv + halfTexel, 0.0).r
+        + textureSampleLevel(ambient, linearSampler, input.uv - halfTexel, 0.0).r
+        + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(halfTexel.x, -halfTexel.y), 0.0).r
+        + textureSampleLevel(ambient, linearSampler, input.uv + vec2f(-halfTexel.x, halfTexel.y), 0.0).r);
     var color = pixel.rgb;
     // Short radial streaks at the periphery, leaving the reticle and clues sharp.
-    let amount = sprint * smoothstep(0.045, 0.32, dot(offset, offset));
+    let amount = view.z * smoothstep(0.018, 0.24, dot(offset, offset));
     if (amount > 0.0) {
-        let step = offset * amount * 0.003;
-        let near = sampleScene(input.uv - step) + sampleScene(input.uv + step);
-        let far = sampleScene(input.uv - 2.0 * step) + sampleScene(input.uv + 2.0 * step);
-        color = mix(color, (near * 2.0 + far) / 6.0, 0.63 * amount);
+        let step = offset * amount * 0.006;
+        var streak = vec3f(0.0);
+        for (var i = 1; i <= 5; i++) {
+            let delta = f32(i) * step;
+            streak += sampleScene(input.uv - delta) + sampleScene(input.uv + delta);
+        }
+        color = mix(color, streak * 0.1, 0.84 * amount);
     }
-    color += glow * bloomStrength;
+    // Preserve bright displays, laser cores and their bloom.
+    let lit = smoothstep(0.25, 1.0, max(color.r, max(color.g, color.b)));
+    color = color * mix(ao, 1.0, lit) + glow * bloomStrength;
     // Tone map the combined light once, preserving RGB ratios.
     let peak = max(color.r, max(color.g, color.b));
     // Fade toward the corners after tone mapping, keeping the centre clear.
     let vignette = 1.0 - vignetteStrength * smoothstep(0.08, 0.5, dot(offset, offset));
-    return vec4f(color / (1.0 + peak) * vignette, pixel.a);
+    return vec4f(color / (1.0 + peak) * vignette, 1.0);
 }

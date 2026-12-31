@@ -116,12 +116,36 @@ struct RoomBounds {
 @group(0) @binding(2) var environmentMap: texture_cube_array<f32>;
 @group(0) @binding(3) var environmentSampler: sampler;
 @group(0) @binding(4) var<storage, read> roomBounds: array<RoomBounds>;
+@group(0) @binding(5) var<uniform> lightProjection: mat4x4f;
+@group(0) @binding(6) var shadowDepth: texture_depth_2d;
+@group(0) @binding(7) var shadowSampler: sampler_comparison;
 @group(1) @binding(0) var<uniform> model: Model;
 @group(2) @binding(0) var<uniform> material: Material;
 @group(2) @binding(1) var baseTexture: texture_2d<f32>;
 @group(2) @binding(2) var textureSampler: sampler;
 @group(2) @binding(3) var normalTexture: texture_2d<f32>;
 @group(3) @binding(0) var<storage, read> jointMatrices: array<mat4x4f>;
+
+@vertex
+fn shadowVertex(@location(0) position: vec3f) -> @builtin(position) vec4f {
+    return lightProjection * model.matrix * vec4f(position, 1.0);
+}
+
+fn visibility(position: vec3f, normal: vec3f) -> f32 {
+    let clip = lightProjection * vec4f(position + 0.012 * normal, 1.0);
+    if (clip.z <= 0.0 || clip.z >= 1.0 || any(abs(clip.xy) >= vec2f(1.0))) { return 1.0; }
+    let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
+    let texel = 1.0 / vec2f(textureDimensions(shadowDepth));
+    // Nine bilinear comparisons soften the edge of the shadow.
+    var sum = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let delta = vec2f(f32(x), f32(y)) * texel;
+            sum += textureSampleCompareLevel(shadowDepth, shadowSampler, uv + delta, clip.z - 0.00015);
+        }
+    }
+    return sum / 9.0;
+}
 
 fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, tangent: vec3f, uv: vec2f) -> VertexOutput {
     let worldPosition = model.matrix * localPosition;
@@ -244,7 +268,8 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         let reflected = reflect(-lightDirection, normal);
         let specular = pow(max(dot(reflected, viewDirection), 0.0), 32.0);
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
-        let attenuation = select(rangeFactor / safeDistanceSquared, 1.0, directional);
+        var attenuation = rangeFactor / safeDistanceSquared;
+        if (directional) { attenuation = visibility(input.worldPosition, geometricNormal); }
         let radiance = light.colorInvRangeSquared.rgb * (light.vectorIntensity.w * attenuation);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
@@ -278,7 +303,10 @@ fn shade(input: VertexOutput) -> FragmentOutput {
 
 @fragment
 fn fragment(input: VertexOutput) -> FragmentOutput {
-    return shade(input);
+    var result = shade(input);
+    // The opaque HDR pass has a spare alpha channel. Clip W is linear view depth.
+    result.scene.a = 1.0 / input.position.w;
+    return result;
 }
 
 // Map HDR light to the canvas range here when the composite pass is skipped.

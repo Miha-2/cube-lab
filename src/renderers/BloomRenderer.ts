@@ -1,3 +1,4 @@
+import type { Camera } from "../components/Camera.ts";
 import shaderCode from "../shaders/Bloom.wgsl?raw";
 
 // Keep scene lighting in linear HDR until the final canvas pass.
@@ -7,8 +8,9 @@ export class BloomRenderer {
     private readonly vertical: GPURenderPipeline;
     private readonly composite: GPURenderPipeline;
     private readonly compositeFXAA: GPURenderPipeline;
-    private readonly sprintBuffer: GPUBuffer;
-    private readonly sprint = new Float32Array(1);
+    private readonly occlusion: GPURenderPipeline;
+    private readonly viewBuffer: GPUBuffer;
+    private readonly viewData = new Float32Array(4);
     private readonly sampler: GPUSampler;
     private targets: ReturnType<BloomRenderer["createTargets"]>;
 
@@ -24,16 +26,17 @@ export class BloomRenderer {
         this.vertical = pipeline('blurVertical', this.format);
         this.composite = pipeline('composite', canvasFormat);
         this.compositeFXAA = pipeline('compositeFXAA', canvasFormat);
-        this.sprintBuffer = device.createBuffer({
-            size: 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+        this.occlusion = pipeline('occlusion', 'r8unorm');
+        this.viewBuffer = device.createBuffer({
+            size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
         });
         this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
         this.targets = this.createTargets(width, height);
     }
 
     private createTargets(width: number, height: number) {
-        const texture = (label: string, w: number, h: number) => this.device.createTexture({
-            label, size: [w, h], format: this.format,
+        const texture = (label: string, w: number, h: number, format: GPUTextureFormat = this.format) => this.device.createTexture({
+            label, size: [w, h], format,
             usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
         });
         const scene = texture('Scene HDR', width, height);
@@ -42,7 +45,16 @@ export class BloomRenderer {
         const halfHeight = Math.ceil(height / 2);
         const horizontal = texture('Horizontal bloom', halfWidth, halfHeight);
         const vertical = texture('Vertical bloom', halfWidth, halfHeight);
+        const ao = texture('Half-size ambient occlusion', halfWidth, halfHeight, 'r8unorm');
+        const aoView = ao.createView();
         const sceneView = scene.createView();
+        const aoGroup = this.device.createBindGroup({
+            layout: this.occlusion.getBindGroupLayout(0),
+            entries: [
+                { binding: 2, resource: sceneView },
+                { binding: 3, resource: { buffer: this.viewBuffer } }
+            ]
+        });
         const emissionView = emission.createView();
         const horizontalView = horizontal.createView();
         const verticalView = vertical.createView();
@@ -54,13 +66,14 @@ export class BloomRenderer {
             ];
             if (sceneColor) entries.push(
                 { binding: 2, resource: sceneColor },
-                { binding: 3, resource: { buffer: this.sprintBuffer } }
+                { binding: 3, resource: { buffer: this.viewBuffer } },
+                { binding: 4, resource: aoView }
             );
             return this.device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
         };
         return {
             sceneView, emissionView, horizontalView, verticalView,
-            textures: [scene, emission, horizontal, vertical],
+            aoView, aoGroup, textures: [scene, emission, horizontal, vertical, ao],
             horizontalGroup: bind(this.horizontal, emissionView),
             verticalGroup: bind(this.vertical, horizontalView),
             compositeGroup: bind(this.composite, verticalView, sceneView),
@@ -77,11 +90,12 @@ export class BloomRenderer {
         this.targets = this.createTargets(width, height);
     }
 
-    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean, sprint: number) {
-        if (this.sprint[0] !== sprint) {
-            this.sprint[0] = sprint;
-            this.device.queue.writeBuffer(this.sprintBuffer, 0, this.sprint);
-        }
+    render(encoder: GPUCommandEncoder, canvas: GPUTextureView, fxaa: boolean, camera: Camera) {
+        const projection = camera.perspectiveProjection;
+        this.viewData[0] = 1 / projection[0];
+        this.viewData[1] = 1 / projection[5];
+        this.viewData[2] = camera.sprint;
+        this.device.queue.writeBuffer(this.viewBuffer, 0, this.viewData);
         const draw = (pipeline: GPURenderPipeline, group: GPUBindGroup, view: GPUTextureView) => {
             const pass = encoder.beginRenderPass({
                 label: pipeline.label,
@@ -93,6 +107,7 @@ export class BloomRenderer {
             pass.end();
         };
         const targets = this.targets;
+        draw(this.occlusion, targets.aoGroup, targets.aoView);
         draw(this.horizontal, targets.horizontalGroup, targets.horizontalView);
         draw(this.vertical, targets.verticalGroup, targets.verticalView);
         if (fxaa) draw(this.compositeFXAA, targets.fxaaGroup, canvas);

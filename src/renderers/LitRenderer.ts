@@ -1,3 +1,4 @@
+import { ShadowMap } from "./ShadowMap.ts";
 import { LaserSparks } from "./LaserSparks.ts";
 import { Carryable } from "../components/Carryable.ts";
 import { getCubeImpacts } from "../systems/CubeCarrySystem.ts";
@@ -32,6 +33,7 @@ export class LitRenderer {
     private readonly hdr: Pipelines;
     private readonly msaa: Pipelines;
     private readonly direct: Pipelines;
+    readonly shadows: ShadowMap;
     readonly sparks: LaserSparks;
     private readonly impactBuffer: GPUBuffer;
     private readonly impactData: Float32Array<ArrayBuffer>;
@@ -85,6 +87,12 @@ export class LitRenderer {
                 binding: 4,
                 visibility: GPUShaderStage.FRAGMENT,
                 buffer: { type: 'read-only-storage' }
+            }, {
+                binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' }
+            }, {
+                binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' }
+            }, {
+                binding: 7, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' }
             }]
         });
 
@@ -308,6 +316,7 @@ export class LitRenderer {
                 }));
             }
         }
+        this.shadows = new ShadowMap(this.device, scene, shaderModule, modelBindGroupLayout, vertexLayout, this.modelBindGroups);
     }
 
     private updateLights(scene: Scene) {
@@ -334,7 +343,10 @@ export class LitRenderer {
                     { binding: 1, resource: buffer },
                     { binding: 2, resource: this.environmentView },
                     { binding: 3, resource: this.environmentSampler },
-                    { binding: 4, resource: this.roomBounds }
+                    { binding: 4, resource: this.roomBounds },
+                    { binding: 5, resource: this.shadows.matrix },
+                    { binding: 6, resource: this.shadows.depth },
+                    { binding: 7, resource: this.shadows.sampler }
                 ]
             });
             this.frameLighting?.buffer.destroy();
