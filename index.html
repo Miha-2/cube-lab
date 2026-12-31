@@ -199,6 +199,22 @@
         box-shadow: inset 0 3px #60778a, 0 5px var(--blue), 0 9px #080f18, 0 24px 80px #0009;
       }
       #keypad::backdrop { background: #060c1666; }
+      @media (prefers-reduced-motion: no-preference) {
+        #keypad.animated[open]::backdrop { animation: dim-room 160ms ease-out; }
+        #keypad.animated[open] { animation: keypad-open 210ms cubic-bezier(.2,.8,.25,1); }
+        #keypad.animated[open] .keypad-digits button { animation: display-on 240ms ease-out; }
+        #keypad.animated[open] .keypad-keys button { animation: key-rise 140ms ease-out backwards; }
+        #keypad.animated[open] .keypad-keys button:nth-child(n+4) { animation-delay: 30ms; }
+        #keypad.animated[open] .keypad-keys button:nth-child(n+7) { animation-delay: 60ms; }
+        #keypad.animated[open] .keypad-keys button:nth-child(n+10) { animation-delay: 90ms; }
+        @keyframes dim-room { from { opacity: 0; } }
+        @keyframes keypad-open {
+          from { opacity: 0; transform: translateY(14px) scale(.96); }
+          75% { opacity: 1; transform: translateY(-2px) scale(1.005); }
+        }
+        @keyframes display-on { 40% { border-color: var(--ice); box-shadow: inset 0 0 16px #59eaff55; } }
+        @keyframes key-rise { from { opacity: .35; transform: translateY(5px); } }
+      }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
       #keypad h2 { font-size: 20px; font-weight: 800; letter-spacing: .025em; margin: 0; outline: none; }
       #keypad header button { padding: 6px 10px; font-size: 12px; }
@@ -280,6 +296,7 @@
             <label>Prikaži čas <input id="timer" type="checkbox"></label>
             <label>Prikaži FPS <input id="show-stats" type="checkbox"></label>
             <label>Animacija in iskre laserjev <input id="laserEffects" type="checkbox"></label>
+            <label>Animacija kodnih tipkovnic <input id="keypadAnimation" type="checkbox"></label>
           </section>
           <section role="tabpanel" id="settings-effects" aria-labelledby="tab-effects" hidden>
             <label>Naknadna obdelava <input id="postProcessing" type="checkbox"></label>

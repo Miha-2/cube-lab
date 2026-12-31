@@ -12,7 +12,7 @@ export const settingLimits = {
 
 export const switches = [
     "sound", "showStats", "timer", "postProcessing", "ssao", "bloom", "vignette", "shadows",
-    "fog", "reflections", "normalMapping", "parallax", "laserEffects"
+    "fog", "reflections", "normalMapping", "parallax", "laserEffects", "keypadAnimation"
 ] as const;
 
 export type Settings = Record<keyof typeof settingLimits, number> &
@@ -23,6 +23,7 @@ export const defaultSettings: Readonly<Settings> = {
     sound: true, timer: true, showStats: true, postProcessing: true, antiAliasing: "MSAA",
     ssao: true, bloom: true, vignette: true, shadows: true, fog: true,
     reflections: true, normalMapping: true, parallax: true, laserEffects: true,
+    keypadAnimation: true,
 };
 
 const settingsKey = "cube-lab:settings";

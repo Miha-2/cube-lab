@@ -76,6 +76,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     const postControls = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-post]");
     const checkbox = (name: typeof switches[number]) => element<HTMLInputElement>(name === "showStats" ? "show-stats" : name);
     function renderSettings() {
+        element("keypad").classList.toggle("animated", settings.keypadAnimation);
         for (const name of ranges) {
             const value = settings[name];
             element<HTMLInputElement>(name).value = String(value);
