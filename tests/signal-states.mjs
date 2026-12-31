@@ -20,8 +20,13 @@ const materials = entity => (entity.getComponent(Mesh)?.getPrimitivesByMaterial(
 const snapshot = entity => materials(entity).map(m => [...m.baseColor, ...m.emission]);
 const map = await load(new URL('../data/map/map.glb', import.meta.url));
 const { scene } = map;
-assert.equal(scene.getEntitiesByComponent(SignalState).length, 13);
-assert.equal(scene.getEntitiesByComponent(SignalIndicator).length, 11);
+// Cached queries must return every tagged device and indicator in the current export.
+const nodes = map.parser.data.nodes;
+const signals = scene.getEntitiesByComponent(SignalState).map(e => e.getComponent(SignalState).id);
+assert.equal(new Set(signals).size, signals.length, 'Signal ids are unique');
+assert.deepEqual(signals.sort(), nodes.filter(n => n.extras?.signal_id).map(n => n.extras.signal_id).sort());
+assert.deepEqual(scene.getEntitiesByComponent(SignalIndicator).map(e => e.name).sort(),
+    nodes.filter(n => n.extras?.state_indicator).map(n => n.name).sort());
 updateSignalIndicators(scene);
 const plate = scene.getEntityByName('R01_PressurePlate__PressurePlate_Outline');
 const plateDoor = scene.getEntityByName('R01_Door01_ToLeverRoom__Door_Outline');
