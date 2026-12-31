@@ -9,11 +9,11 @@ export function createHud(canvas: HTMLCanvasElement) {
     const panel = "#101923ed";
     const mono = 'Consolas, "Liberation Mono", monospace';
     let previous = "";
-    return (seconds: number | undefined, zoom: number, prompt: Prompt | undefined, stats: string, fps: string) => {
+    return (seconds: number | undefined, zoom: number, prompt: Prompt | undefined, fps: string) => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         const time = seconds === undefined ? "" : formatTime(seconds);
         const magnification = zoom > 1 ? (time ? "  " : "") + zoom.toFixed(1).replace(".", ",") + "×" : "";
-        const key = [w, h, time, magnification, prompt?.text, prompt?.x, prompt?.y, stats, fps].join("|");
+        const key = [w, h, time, magnification, prompt?.text, prompt?.x, prompt?.y, fps].join("|");
         if (previous === key) return;
         previous = key;
         if (canvas.width !== w || canvas.height !== h) {
@@ -62,19 +62,16 @@ export function createHud(canvas: HTMLCanvasElement) {
             ctx.fillText(text, x + 35, y + 16);
         }
 
-        if (stats) {
+        if (fps) {
             ctx.font = "bold 12px " + mono;
-            const label = stats.toUpperCase();
-            const width = Math.ceil(ctx.measureText(label + fps).width) + 32;
+            const width = Math.ceil(ctx.measureText(fps).width) + 20;
             const x = w - width - 14, y = x < timerWidth + 26 ? h - 74 : h - 38;
             ctx.fillStyle = panel;
             ctx.fillRect(x, y, width, 26);
             ctx.fillStyle = blue;
             ctx.fillRect(x, y, 3, 26);
-            ctx.fillStyle = "#c5d6e0";
-            ctx.fillText(label, x + 10, y + 14);
             ctx.fillStyle = ice;
-            ctx.fillText(fps, x + width - ctx.measureText(fps).width - 10, y + 14);
+            ctx.fillText(fps, x + 10, y + 14);
         }
     };
 }

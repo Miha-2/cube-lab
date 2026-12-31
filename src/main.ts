@@ -143,7 +143,6 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
 
     const drawHud = createHud(document.querySelector<HTMLCanvasElement>("#hud")!);
     let fps = "– FPS";
-    let stats = "";
     let prompt: Prompt | undefined;
 
     let redraw = true;
@@ -153,7 +152,6 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         camera.fovy = settings.fov * Math.PI / 180;
         camera.sprintFov = settings.sprintFov;
         renderState.setEffects(settings);
-        updatePostProcessingHint();
     };
 
     function resize() {
@@ -193,12 +191,6 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         frameCount = 0;
     }
 
-    function updatePostProcessingHint() {
-        const aa = settings.antiAliasing === "MSAA" ? "4× MSAA" : settings.antiAliasing;
-        stats = settings.postProcessing
-            ? `[P] Post-processing: ON   [F] AA: ${aa}`
-            : "[P] Post-processing: OFF";
-    }
     applySettings();
 
     window.addEventListener("keydown", event => {
@@ -375,7 +367,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
             render(renderState, scene, camera!);
             if (state === "playing" && !keypad.isOpen) {
                 updateFPS(timestamp);
-                drawHud(settings.timer ? elapsed : undefined, camera!.zoom, prompt, settings.showStats ? stats : "", fps);
+                drawHud(settings.timer ? elapsed : undefined, camera!.zoom, prompt, settings.showStats ? fps : "");
             }
         } catch (error) {
             fail(error);
