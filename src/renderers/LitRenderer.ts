@@ -95,6 +95,10 @@ export class LitRenderer {
             }]
         });
 
+        // A 1x1 binding marks materials without a normal map.
+        const noNormalMap = renderState.device.createTexture({
+            size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING
+        }).createView();
         const materialBindGroupLayout = renderState.device.createBindGroupLayout({
             label: 'LitMaterialLayout',
             entries: [
@@ -118,6 +122,11 @@ export class LitRenderer {
                     sampler: {
                         type: 'filtering'
                     }
+                },
+                {
+                    binding: 3,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    texture: { sampleType: 'float' }
                 }
             ]
         });
@@ -273,12 +282,14 @@ export class LitRenderer {
                     if (!texture) {
                         throw Error("Material texture not initialized!");
                     }
+                    const normal = material.normalTexture && renderState.getMaterialTexture(material.normalTexture);
                     const materialBindGroup = renderState.device.createBindGroup({
                         layout: materialBindGroupLayout,
                         entries: [
                             { binding: 0, resource: materialBuffer! },
                             { binding: 1, resource: texture.view },
-                            { binding: 2, resource: renderState.sampler }
+                            { binding: 2, resource: renderState.sampler },
+                            { binding: 3, resource: normal?.view ?? noNormalMap }
                         ]
                     });
 

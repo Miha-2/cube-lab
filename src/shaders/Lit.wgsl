@@ -69,6 +69,7 @@ struct VertexOutput {
     @location(1) worldPosition: vec3f,
     @location(2) worldNormal: vec3f,
     @location(3) clipDistance: f32,
+    @location(4) worldTangent: vec3f,
 }
 
 struct Camera {
@@ -108,22 +109,24 @@ struct RoomBounds {
 @group(2) @binding(0) var<uniform> material: Material;
 @group(2) @binding(1) var baseTexture: texture_2d<f32>;
 @group(2) @binding(2) var textureSampler: sampler;
+@group(2) @binding(3) var normalTexture: texture_2d<f32>;
 @group(3) @binding(0) var<storage, read> jointMatrices: array<mat4x4f>;
 
-fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, uv: vec2f) -> VertexOutput {
+fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, tangent: vec3f, uv: vec2f) -> VertexOutput {
     let worldPosition = model.matrix * localPosition;
     var output: VertexOutput;
     output.position = camera.projection * camera.view * worldPosition;
     output.uv = uv;
     output.clipDistance = dot(model.clipPlane, localPosition);
     output.worldPosition = worldPosition.xyz;
+    output.worldTangent = (model.matrix * vec4f(tangent, 0.0)).xyz;
     output.worldNormal = (model.normalMatrix * vec4f(localNormal, 0.0)).xyz;
     return output;
 }
 
 @vertex
 fn vertex(input: VertexInput) -> VertexOutput {
-    return makeVertexOutput(vec4f(input.position, 1.0), input.normal, input.uv);
+    return makeVertexOutput(vec4f(input.position, 1.0), input.normal, input.tangent, input.uv);
 }
 
 @vertex
@@ -141,7 +144,7 @@ fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
     let yz = cross(y, z);
     let skinNormal = mat3x3f(yz, cross(z, x), cross(x, y)) * input.normal;
     let normal = select(skinNormal, -skinNormal, dot(x, yz) < 0.0);
-    return makeVertexOutput(skin * vec4f(input.position, 1.0), normal, input.uv);
+    return makeVertexOutput(skin * vec4f(input.position, 1.0), normal, (skin * vec4f(input.tangent, 0.0)).xyz, input.uv);
 }
 
 // Select by surface position so both rooms can be visible through an open door.
@@ -188,7 +191,17 @@ override clipPanel: bool = false;
 fn shade(input: VertexOutput) -> FragmentOutput {
     let base = textureSample(baseTexture, textureSampler, input.uv) * material.baseColorFactor;
     if (clipPanel && input.clipDistance < 0.0) { discard; }
-    let normal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
+    let geometricNormal = input.worldNormal * inverseSqrt(max(dot(input.worldNormal, input.worldNormal), 0.0001));
+    var normal = geometricNormal;
+    if (textureDimensions(normalTexture).x > 1u) {
+        let t = input.worldTangent - normal * dot(input.worldTangent, normal);
+        if (dot(t, t) > 0.0001) {
+            let tangent = normalize(t);
+            let bitangent = cross(normal, tangent);
+            let encoded = textureSampleLevel(normalTexture, textureSampler, input.uv, 0.0).rgb;
+            normal = normalize(mat3x3f(tangent, bitangent, normal) * (encoded * 2.0 - 1.0));
+        }
+    }
     let toCamera = camera.worldPosition.xyz - input.worldPosition;
     let viewDirection = toCamera * inverseSqrt(max(dot(toCamera, toCamera), 0.0001));
     var direct = vec3f(0.0);
@@ -231,7 +244,7 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         let grazing = pow(1.0 - clamp(dot(viewDirection, normal), 0.0, 1.0), 5.0);
         let edgeStrength = min(5.0 * material.environmentStrength, 1.0);
         // The floor tiles and their recessed seams share materials with the walls.
-        let isFloor = normal.y > 0.99 && abs(input.worldPosition.y) < 0.01;
+        let isFloor = geometricNormal.y > 0.99 && abs(input.worldPosition.y) < 0.01;
         let reflection = mix(0.6 * material.environmentStrength, edgeStrength, grazing);
         color += environment * reflection * select(1.0, 1.67, isFloor);
     }

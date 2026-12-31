@@ -38,22 +38,36 @@ function addOverheadLight(scene: Scene) {
 }
 
 async function textureMetal(scene: Scene) {
-    // A repeating pair of recessed diagonal grips with a light bevel.
-    const size = 64;
-    const pixels = new Uint8ClampedArray(size * size * 4);
+    const size = 128;
+    const floorPixels = new Uint8ClampedArray(size * size * 4);
+    const normals = new Uint8ClampedArray(floorPixels.length);
+    const shell = new Uint8ClampedArray(floorPixels.length);
+    // Each one-metre tile slopes gently down into its existing recessed seams.
+    function bevel(pixel: number) {
+        const edge = Math.min(pixel, size - 1 - pixel);
+        return (pixel < size / 2 ? -1 : 1) * Math.max(0, 5 - edge) * 0.095;
+    }
+    let seed = 47;
+    function grain() {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    }
     for (let y = 0; y < size; y++) {
+        const brush = 246 + 6 * grain();
         for (let x = 0; x < size; x++) {
-            const dx = x % 32 - 16;
-            const dy = y % 32 - 16;
-            const slope = (x < 32) === (y < 32) ? 1 : -1;
-            const across = dx + slope * dy;
-            const along = dx - slope * dy;
-            const grip = Math.abs(across) < 5 && Math.abs(along) < 15;
-            const value = grip ? (across < -2 ? 255 : 215) : 248;
-            pixels.set([value, value, value, 255], (y * size + x) * 4);
+            const i = (y * size + x) * 4;
+            const nx = bevel(x), ny = bevel(y);
+            const scale = 127 / Math.hypot(nx, ny, 1);
+            normals.set([128 + nx * scale, 128 + ny * scale, 128 + scale, 255], i);
+            const tile = 244 + 8 * grain() - 34 * Math.max(Math.abs(nx), Math.abs(ny));
+            floorPixels.set([tile - 3, tile, tile + 3, 255], i);
+            const satin = brush + 3 * grain();
+            shell.set([satin, satin, satin, 255], i);
         }
     }
-    const metal = await createImageBitmap(new ImageData(pixels, size, size));
+    const [tileColor, tileNormal, satinColor] = await Promise.all(
+        [floorPixels, normals, shell].map(data => createImageBitmap(new ImageData(data, size, size)))
+    );
     for (const entity of scene.getEntitiesByComponent(Mesh)) {
         const parts = entity.getComponent(Mesh)!.getPrimitivesByMaterial(BasicMaterial);
         if (!parts?.length) continue;
@@ -63,19 +77,28 @@ async function textureMetal(scene: Scene) {
         // Only the first primitive of each floor module is the flat tile surface.
         for (const part of floor ? [parts[0]] : parts) {
             const original = part.material as BasicMaterial;
+            const metal = floor ? tileColor : satinColor;
             if (original.baseTexture === metal || vec4.squaredLength(original.emission)) continue;
             // Keep the shared wall materials and emissive cube faces intact.
             const surface = new BasicMaterial(metal, original.baseColor);
+            if (floor) surface.normalTexture = tileNormal;
             surface.environmentStrength = original.environmentStrength;
             part.material = surface;
             // Floors have no UVs and some cube panels have collapsed UVs.
             // Project along the dominant local normal so the pattern follows carried cubes.
             const v = part.vertices;
-            const repeats = cube ? 4 : 2;
+
             for (let i = 0; i < v.length; i += floatsPerVertex) {
+                if (floor) {
+                    // U follows +X and V follows cross(+Y, +X) = -Z.
+                    v[i + 6] = v[i];
+                    v[i + 7] = -v[i + 2];
+                    v.set([1, 0, 0], i + 8);
+                    continue;
+                }
                 const nx = Math.abs(v[i + 3]), ny = Math.abs(v[i + 4]), nz = Math.abs(v[i + 5]);
-                v[i + 6] = repeats * (nx > Math.max(ny, nz) ? v[i + 2] : v[i]);
-                v[i + 7] = repeats * (ny >= Math.max(nx, nz) ? v[i + 2] : v[i + 1]);
+                v[i + 6] = nx > Math.max(ny, nz) ? v[i + 2] : v[i];
+                v[i + 7] = ny >= Math.max(nx, nz) ? v[i + 2] : v[i + 1];
             }
         }
     }

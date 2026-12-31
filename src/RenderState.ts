@@ -108,13 +108,13 @@ export class RenderState {
     // Creates and stores a new texture from existing image.
     // Also creates the corresponding texture view.
     // image: An image to store into texture
-    createImageTexture(image: ImageBitmap) {
+    createImageTexture(image: ImageBitmap, format: GPUTextureFormat = 'rgba8unorm-srgb') {
         if (this.imageTextures.has(image)) {
             return;
         }
         
         const texture = this.device.createTexture({
-            format: 'rgba8unorm-srgb',
+            format,
             size: [image.width, image.height],
             usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
         });

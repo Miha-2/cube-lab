@@ -10,6 +10,7 @@ export abstract class Material {
 // A textured material for basic mesh rendering.
 export class BasicMaterial extends Material {
     baseTexture: ImageBitmap;
+    normalTexture?: ImageBitmap;
     baseColor: vec4 = vec4.fromValues(0, 0, 0, 1);
     emission: vec4 = vec4.fromValues(0, 0, 0, 0);
     environmentStrength = 0;

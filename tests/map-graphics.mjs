@@ -22,7 +22,17 @@ const floor = parts('R01_Floor_2_2')[0];
 const cube = parts('R01_Cube_01');
 const metal = floor.material.baseTexture;
 assert(new Set(metal.data).size > 2);
-assert.equal(cube[0].material.baseTexture, metal);
+const satin = cube[0].material.baseTexture;
+assert.notEqual(satin, metal);
+assert(new Set(satin.data).size > 2);
+const map = floor.material.normalTexture;
+assert(map.width > 1 && map.height > 1);
+assert.deepEqual([...floor.vertices.slice(8, 11)], [1, 0, 0]);
+const center = 4 * (map.width * (map.height / 2) + map.width / 2);
+assert.deepEqual([...map.data.slice(center, center + 3)], [128, 128, 255]);
+assert(map.data[0] < 128 && map.data[(map.width - 1) * 4] > 128);
+assert(map.data[1] < 128 && map.data[(map.height - 1) * map.width * 4 + 1] > 128);
+assert.equal(cube[0].material.normalTexture, undefined);
 assert.notEqual(cube.find(p => p.material.emission[1] > 0).material.baseTexture, metal);
 for (const part of [floor, cube[0]]) {
     for (const component of [6, 7]) {

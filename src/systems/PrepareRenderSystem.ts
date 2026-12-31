@@ -26,6 +26,8 @@ export async function prepareRendering(state: RenderState, scene: Scene) {
                 const material = primitive.material as BasicMaterial;
                 const image = material.baseTexture;
                 state.createImageTexture(image);
+                // Normal components are linear data, not sRGB colours.
+                if (material.normalTexture) state.createImageTexture(material.normalTexture, 'rgba8unorm');
             }
         }
     }
