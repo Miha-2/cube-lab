@@ -29,6 +29,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     const play = element<HTMLButtonElement>("play");
     const restart = element<HTMLButtonElement>("restart");
     const pointerNote = element<HTMLElement>("pointer-note");
+    const controlsButton = element<HTMLButtonElement>("controls-button");
     const settingsButton = element<HTMLButtonElement>("settings-button");
     const back = element<HTMLButtonElement>("back");
     const title = element("menu-title");
@@ -77,16 +78,21 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     restart.addEventListener("click", () => location.reload());
     playAgain.addEventListener("click", () => location.reload());
 
-    function showStartPanel(mode: "start" | "settings") {
+    let mainMenu: MenuMode = "start";
+    const titles = { start: "Cube Lab", pause: "Premor", settings: "Nastavitve", controls: "Upravljanje" };
+
+    function showMenuPanel(mode: keyof typeof titles) {
         panels.menu.dataset.mode = mode;
-        title.textContent = mode === "start" ? "Cube Lab" : "Nastavitve";
+        title.textContent = titles[mode];
         pointerNote.hidden = true;
-        (mode === "start" ? settingsButton : sensitivity).focus();
+        panels.menu.focus({ preventScroll: true });
     }
-    settingsButton.onclick = () => showStartPanel("settings");
-    back.onclick = () => showStartPanel("start");
+
+    settingsButton.onclick = () => showMenuPanel("settings");
+    controlsButton.onclick = () => showMenuPanel("controls");
+    back.onclick = () => showMenuPanel(mainMenu);
     panels.menu.addEventListener("keydown", event => {
-        if (event.key === "Escape" && panels.menu.dataset.mode === "settings") showStartPanel("start");
+        if (event.key === "Escape" && panels.menu.dataset.mode !== mainMenu) showMenuPanel(mainMenu);
     });
 
     return {
@@ -104,15 +110,13 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
         showMenu(mode: MenuMode, elapsed: number, onPlay: () => void) {
             show("menu");
             const paused = mode === "pause";
-            panels.menu.dataset.mode = mode;
-            title.textContent = paused ? "Premor" : "Cube Lab";
+            mainMenu = mode;
+            showMenuPanel(mode);
             play.textContent = paused ? "Nadaljuj" : "Začni igro";
             play.onclick = onPlay;
             restart.hidden = !paused;
             menuTime.hidden = !paused;
             menuTime.querySelector("strong")!.textContent = formatTime(elapsed);
-            pointerNote.hidden = true;
-            if (paused) panels.menu.focus({ preventScroll: true });
         },
 
         // Shown when the browser refuses to capture the mouse (e.g. right after Esc).

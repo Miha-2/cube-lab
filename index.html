@@ -168,24 +168,25 @@
       }
       #menu-panel[data-mode=start] button:active { --depth: 1px; transform: translateY(5px); }
       #menu-panel[data-mode=start] button:focus-visible { outline-offset: 7px; }
-      #menu-panel:not([data-mode=start]) #settings-button,
-      #menu-panel:not([data-mode=settings]) #back,
-      [data-mode=settings] #play,
-      [data-mode=start] .settings,
-      #menu-panel:not([data-mode=pause]) :is(h2, .controls) { display: none; }
-      [data-mode=settings] .settings { margin-top: 24px; }
+      #menu-panel #controls-button {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 44px;
+        min-height: 44px;
+        font-size: 24px;
+        letter-spacing: 0;
+      }
+      #menu-panel[data-mode=pause] .actions { flex-direction: column; gap: 16px; }
+      #menu-panel:not([data-mode=settings]) .settings,
+      #menu-panel:not([data-mode=controls]) .controls,
+      #menu-panel:is([data-mode=start], [data-mode=pause]) #back,
+      #menu-panel:is([data-mode=settings], [data-mode=controls]) :is(#controls-button, #play, #settings-button, #restart, #menu-time) { display: none; }
+      #menu-panel :is(.settings, .controls) { margin-top: 24px; }
       .panel { width: min(440px, 100%); outline: none; }
       .panel header { display: flex; align-items: center; gap: 12px; }
       .panel header img { flex: none; }
       .panel h1 { font-size: 26px; letter-spacing: .03em; font-weight: 800; margin: 0; }
-      .panel h2 {
-        font-size: 11px;
-        font-weight: 650;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: var(--ice);
-        margin: 22px 0 12px;
-      }
       .panel p { color: #b6c4ce; margin: 10px 0 0; font-size: 14px; line-height: 1.55; }
       .panel .actions { display: flex; gap: 10px; margin-top: 24px; }
       .panel .actions button { flex: 1; min-height: 46px; padding: 8px; }
@@ -321,16 +322,16 @@
 
       <section id="menu-panel" tabindex="-1" class="panel" aria-labelledby="menu-title" hidden>
         <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="menu-title">Cube Lab</h1><span id="menu-time" hidden><strong></strong></span></header>
-        <h2>Upravljanje</h2>
+        <button id="controls-button" aria-label="Upravljanje" title="Upravljanje">?</button>
         <dl class="controls">
           <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Premikanje</dd>
           <dt><kbd>Miška</kbd></dt><dd>Pogled</dd>
           <dt><kbd>Preslednica</kbd></dt><dd>Skok</dd>
           <dt><kbd>E</kbd></dt><dd>Uporabi predmet</dd>
           <dt><kbd>Esc</kbd></dt><dd>Premor</dd>
-          <dt><kbd>P</kbd><kbd>F</kbd></dt><dd>Učinki / glajenje robov</dd>
+          <dt><kbd>P</kbd></dt><dd>Učinki slike</dd>
+          <dt><kbd>F</kbd></dt><dd>Glajenje robov</dd>
         </dl>
-        <h2>Nastavitve</h2>
         <div class="settings">
           <label>Občutljivost miške <output id="sensitivity-value"></output>
             <input id="sensitivity" type="range"></label>
