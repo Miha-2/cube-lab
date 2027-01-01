@@ -58,3 +58,30 @@ events.get('keydown')({ code: 'KeyE', repeat: false });
 tick(4);
 assert(!mesh.verticesDirty);
 assert.deepEqual(getMeshBounds(cloth), settled);
+
+function useCloth(target, expected) {
+    camera.target = target;
+    assert.equal(updateGame(scene, 0), expected);
+    events.get('keydown')({ code: 'KeyE', repeat: false });
+    updateGame(scene, 0);
+    for (let frame = 0; frame < 40; frame++) updateGame(scene, 1 / 30);
+}
+useCloth([-21.2, .05, -15.8], 'hangCloth');
+assert.deepEqual(getMeshBounds(cloth), hanging);
+assert(!scene.getEntityByName('R06_StorageA_Cargo'));
+const storage = scene.getEntityByName('R06_StorageACloth');
+const before = getMeshBounds(storage);
+const clue = getMeshBounds(scene.getEntityByName('R06_StorageAClue__Digit'));
+assert(before.min[2] > clue.max[2] && before.min[0] < clue.min[0] && before.max[0] > clue.max[0]);
+camera.location = [25, 1.7, -18.3];
+useCloth([25, 1.8, -20.95], 'cloth');
+assert(getMeshBounds(storage).max[1] < .19);
+assert.deepEqual(getMeshBounds(cloth), hanging);
+useCloth([25, .05, -20.25], 'hangCloth');
+assert.deepEqual(getMeshBounds(storage), before);
+
+const { createReflectionScene } = await import('../dist/MapReflections.js');
+const reflection = createReflectionScene(scene);
+for (const name of ['R05_GeneratorCodeSign__Digits', 'R06_StorageAClue__Digit', 'R07_ContinuousFence', 'R07_Detail_FenceCrown']) {
+    assert(!reflection.getEntityByName(name), name + ' should not be baked into static reflections');
+}

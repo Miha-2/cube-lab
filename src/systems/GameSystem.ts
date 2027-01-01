@@ -267,6 +267,6 @@ export function updateGame(scene: Scene, dt: number) {
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
     }, dt);
     if (keypad) return interact ? "openKeypad" : "keypad";
-    if (cloth) return interact ? undefined : "cloth";
+    if (cloth) return interact ? undefined : cloth;
     return leverAction ?? cubeAction;
 }

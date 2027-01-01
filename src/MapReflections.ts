@@ -11,8 +11,11 @@ import type { Entity } from "./Entity.ts";
 import { Scene } from "./Scene.ts";
 import type { ReflectionProbe } from "./renderers/EnvironmentMap.ts";
 
-function canMove(entity: Entity) {
+function excludeFromReflection(entity: Entity) {
     for (let node: Entity | null = entity; node; node = node.parent) {
+        // Static probes cannot follow the gate or the covers hiding these digits.
+        if (node.name === "R07_FenceGate" || node.name === "R05_GeneratorCodeSign__Digits" ||
+            node.name === "R06_StorageAClue__Digit") return true;
         if (node.getComponent(Carryable) || node.getComponent(SlidingDoor) ||
             node.getComponent(Lever) || node.getComponent(PressurePlate) ||
             node.getComponent(KeyframeAnimations) || node.getComponent(ProceduralAnimation) ||
@@ -25,7 +28,7 @@ function canMove(entity: Entity) {
 export function createReflectionScene(scene: Scene) {
     const snapshot = new Scene();
     for (const entity of scene.entities) {
-        if (!canMove(entity)) snapshot.addEntity(entity);
+        if (!excludeFromReflection(entity)) snapshot.addEntity(entity);
     }
     return snapshot;
 }

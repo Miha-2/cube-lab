@@ -66,6 +66,10 @@ export function addClueProps(scene: Scene) {
     }
     place("R05_CurtainRail", makeProp([1.49, 1.15, .12], rail), -21.88, -15.96, 90);
 
+    const narrowRail: Part[] = rail.map(([material, [x, y, z], [w, h, d]]) =>
+        [material, [x * .6, y + .05, z], [w * .6, h, d]]);
+    place("R06_CurtainRail", makeProp([.9, 1.2, .12], narrowRail), 25, -20.88, 0);
+
     // Low capacitor bank on the side wall leaves a clear aisle to the display.
     const bank: Part[] = [
         [dark, [0, -.45, 0], [2.54, .16, .84]],
@@ -80,7 +84,7 @@ export function addClueProps(scene: Scene) {
     }
     place("R05_Capacitors", makeProp([1.27, .53, .42], bank), -19.58, -10.73, 0);
 
-    // Fixed cargo stacks leave the loose puzzle cubes on the right accessible.
+    // The remaining cargo stack sits in the side room.
     const cargo: Part[] = [];
     for (const y of [-0.8, 0, 0.8]) {
         cargo.push([casing, [0, y, 0], [1.62, 0.76, 0.64]]);
@@ -92,7 +96,5 @@ export function addClueProps(scene: Scene) {
             );
         }
     }
-    const stack = makeProp([0.83, 1.2, 0.35], cargo);
-    place("R06_StorageA_Cargo", stack, 24.9, -19.56, 0);
-    place("R07_SideRoom_Cargo", stack, 20.25, -26.2, -90);
+    place("R07_SideRoom_Cargo", makeProp([0.83, 1.2, 0.35], cargo), 20.25, -26.2, -90);
 }
