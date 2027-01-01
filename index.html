@@ -283,19 +283,24 @@
       #keypad::backdrop { background: #060c1666; }
       @media (prefers-reduced-motion: no-preference) {
         #keypad.animated[open]::backdrop { animation: dim-room 160ms ease-out; }
-        #keypad.animated[open] { animation: keypad-open 210ms cubic-bezier(.2,.8,.25,1); }
-        #keypad.animated[open] .keypad-digits button { animation: display-on 240ms ease-out; }
-        #keypad.animated[open] .keypad-keys button { animation: key-rise 140ms ease-out backwards; }
-        #keypad.animated[open] .keypad-keys button:nth-child(n+4) { animation-delay: 30ms; }
-        #keypad.animated[open] .keypad-keys button:nth-child(n+7) { animation-delay: 60ms; }
-        #keypad.animated[open] .keypad-keys button:nth-child(n+10) { animation-delay: 90ms; }
+        #keypad.animated[open] { animation: keypad-open 260ms cubic-bezier(.16,.85,.25,1); }
+        #keypad.animated[open]:not(.invalid) .keypad-digits button.incomplete {
+          animation: display-on 180ms ease-out, display-pulse 3.2s ease-in-out infinite;
+          animation-delay: var(--start, 60ms), calc(var(--start, 60ms) + 180ms);
+        }
+        .keypad-digits button:nth-child(2) { --start: 95ms; }
+        .keypad-digits button:nth-child(3) { --start: 130ms; }
+        .keypad-digits button:nth-child(4) { --start: 165ms; }
+        @keyframes display-pulse {
+          50% { border-color: #62cbd7; box-shadow: inset 0 0 14px #59eaff30; }
+        }
         @keyframes dim-room { from { opacity: 0; } }
         @keyframes keypad-open {
-          from { opacity: 0; transform: translateY(14px) scale(.96); }
-          75% { opacity: 1; transform: translateY(-2px) scale(1.005); }
+          from { opacity: 0; clip-path: inset(49% 18%); }
+          35% { opacity: 1; clip-path: inset(40% 0); }
+          to { clip-path: inset(-100px); }
         }
         @keyframes display-on { 40% { border-color: var(--ice); box-shadow: inset 0 0 16px #59eaff55; } }
-        @keyframes key-rise { from { opacity: .35; transform: translateY(5px); } }
       }
       #keypad header { display: flex; align-items: center; justify-content: space-between; }
       #keypad h2 { font-size: 20px; font-weight: 800; letter-spacing: .025em; margin: 0; outline: none; }

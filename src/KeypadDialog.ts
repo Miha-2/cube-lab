@@ -26,6 +26,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onCl
             parts[i].hidden = i >= digits.length;
             if (parts[i].hidden) return;
             parts[i].disabled = unpowered;
+            parts[i].classList.toggle("incomplete", !unpowered && digits[i].length < width);
             slot.textContent = (digits[i] + "––").slice(0, width);
             parts[i].classList.toggle("current", !unpowered && i === part);
         });
