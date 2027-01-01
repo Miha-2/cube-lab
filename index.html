@@ -61,10 +61,9 @@
       [data-mode=start] header { justify-content: center; gap: .18em; font-size: min(11vw, 112px, 22vh); }
       [data-mode=start] header img { width: .84em; height: .84em; }
       #menu-panel[data-mode=start] h1 { font: 700 1em/1 system-ui, sans-serif; text-transform: none; letter-spacing: -.025em; word-spacing: .035em; }
-      #menu-panel[data-mode=start] .actions {
+      :is(#menu-panel[data-mode=start], #ending-panel) .actions {
         flex-direction: column;
         width: min(310px, 100%);
-        margin: clamp(24px, 7vh, 60px) auto 8px;
         gap: 20px;
       }
       button {
@@ -82,15 +81,15 @@
         text-transform: uppercase;
         letter-spacing: .06em;
       }
-      #menu-panel[data-mode=start] button { --depth: 6px; min-height: 52px; font-size: 17px; letter-spacing: .1em; }
+      :is(#menu-panel[data-mode=start], #ending-panel) button { --depth: 6px; min-height: 52px; font-size: 17px; letter-spacing: .1em; }
       button.primary, button[aria-selected=true], #keypad button[data-key=confirm] {
         --edge: var(--blue);
         --highlight: #d7fcff;
         background: var(--ice);
         color: var(--ink);
       }
-      #menu-panel[data-mode=start] #play { min-height: 64px; font-size: 22px; }
-      #menu-panel[data-mode=start] #play::before {
+      :is(#menu-panel[data-mode=start], #ending-panel) button.primary { min-height: 64px; font-size: 22px; }
+      :is(#menu-panel[data-mode=start], #ending-panel) button.primary::before {
         content: "";
         display: inline-block;
         width: 14px;
@@ -100,8 +99,8 @@
         background: currentColor;
         clip-path: polygon(0 0,25% 0,25% 12%,50% 12%,50% 25%,75% 25%,75% 38%,100% 38%,100% 62%,75% 62%,75% 75%,50% 75%,50% 88%,25% 88%,25% 100%,0 100%);
       }
-      #menu-panel[data-mode=start] button:active { --depth: 1px; transform: translateY(5px); }
-      #menu-panel[data-mode=start] button:focus-visible { outline-offset: 7px; }
+      :is(#menu-panel[data-mode=start], #ending-panel) button:active { --depth: 1px; transform: translateY(5px); }
+      :is(#menu-panel[data-mode=start], #ending-panel) button:focus-visible { outline-offset: 7px; }
       #menu-panel #controls-button {
         position: absolute;
         top: 20px;
@@ -234,15 +233,8 @@
         filter: drop-shadow(0 3px 0 #12516b) drop-shadow(0 0 24px #48ebff38);
       }
       #ending-time.long { font-size: min(17vw, 18vh, 168px); }
-      #ending-panel .actions { width: min(320px, 90%); margin: clamp(18px, 5vh, 58px) auto 0; }
-      #play-again {
-        min-height: clamp(48px, 8vh, 68px);
-        font-size: clamp(18px, 3vh, 24px);
-        letter-spacing: .09em;
-        background: linear-gradient(#b3f6fa, #82dfe9);
-        border-radius: 4px;
-        box-shadow: inset 0 2px var(--highlight), 0 var(--depth) #237494, 0 8px 26px #46e9ff1a;
-      }
+      #menu-panel[data-mode=start] .actions { margin: clamp(24px, 7vh, 60px) auto 8px; }
+      #ending-panel .actions { margin: clamp(18px, 5vh, 58px) auto 0; }
       @media (forced-colors: active) {
         #ending-time { color: CanvasText; filter: none; }
       }
