@@ -10,7 +10,7 @@
     "target": "esnext",
     "moduleResolution": "nodenext",
     "lib": ["DOM"],
-    "types": ["@webgpu/types"],
+    "types": ["@webgpu/types", "vite/client"],
 
     // Output
     "sourceMap": true,

@@ -43,6 +43,8 @@ type Hub = {
 };
 
 const hubs = new WeakMap<Scene, Hub>();
+// Hold the motor open without solving the connected puzzle or changing its signals.
+export const heldOpen = new WeakSet<Transform>();
 
 function mapCollider(scene: Scene, name: string) {
     const proxy = scene.getEntityByName(name)?.getComponent(Transform);
@@ -144,7 +146,8 @@ function overlaps(a: BoxBounds, b: BoxBounds) {
 
 function updateCentralRoom(hub: Hub, bodies: BoxBounds[], dt: number) {
     const [x, y, z] = hub.fence.location;
-    const target = hub.fencePlate.active || hub.fenceLatch.active ? -hub.fenceBounds.max[1] - 0.05 : 0;
+    const target = heldOpen.has(hub.fence) || hub.fencePlate.active || hub.fenceLatch.active
+        ? -hub.fenceBounds.max[1] - 0.05 : 0;
     if (y === target || (y < target && bodies.some(box => overlaps(box, hub.fenceBounds)))) return false;
     const step = 3 * dt;
     hub.fence.location = [x, y + Math.max(-step, Math.min(step, target - y)), z];

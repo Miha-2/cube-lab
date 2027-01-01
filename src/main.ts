@@ -21,6 +21,8 @@ import { createOverlay, PlayerFacingError } from "./Overlay.ts";
 import { aaModes, loadSettings, recordTime, saveSettings } from "./Settings.ts";
 import type { Scene } from "./Scene.ts";
 
+const developerMode = import.meta.env.DEV && import.meta.env.MODE === "rooms";
+
 // Longest simulated step. A longer gap (stalled tab, debugger) is not replayed,
 // so the player cannot tunnel through floors or doors after a hitch.
 const maxFrameTime = 0.1;
@@ -87,6 +89,8 @@ async function loadScene() {
     }
 }
 
+let openDeveloperDoor: (() => void) | undefined;
+
 async function start() {
     overlay.showLoading("Pripravljam grafiko …");
     // Check WebGPU first so an unsupported browser does not download the whole map.
@@ -94,6 +98,10 @@ async function start() {
     if (state === "error") return;
     overlay.showLoading("Nalagam laboratorij …");
     const scene = await loadScene();
+    if (developerMode) {
+        const { enableDeveloperRooms } = await import("./DeveloperRooms.ts");
+        openDeveloperDoor = enableDeveloperRooms(scene);
+    }
 
     const canvas = document.querySelector<HTMLCanvasElement>("#canvas");
     if (!canvas) throw Error("Could not find a canvas!");
@@ -203,6 +211,10 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         if (keypadReturn === "capturing" && /^(Key[WASD]|Space)$/.test(event.code)) {
             recaptureMouse();
         }
+        if (developerMode && event.code === "KeyO") {
+            openDeveloperDoor?.();
+            return;
+        }
         if (event.code === "KeyP") {
             overlay.updateSettings({ postProcessing: !settings.postProcessing });
         } else if (event.code === "KeyF" && settings.postProcessing) {
@@ -267,7 +279,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         playSound("finish");
         setGameInputPaused(true);
         if (document.pointerLockElement) document.exitPointerLock();
-        recordTime(elapsed);
+        if (!developerMode) recordTime(elapsed);
     }
 
     function advanceEscape(dt: number) {

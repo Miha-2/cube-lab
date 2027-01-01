@@ -1,5 +1,15 @@
 # Ogrodje za igre pri RGTI
 
+## Razvojni zagon po sobah
+
+Z ukazom `npm run dev:rooms` se v **Nastavitve → Igra** prikaže izbira **DEV · Nov začetek**.
+Izbira znova naloži igro v izbrani sobi in ponastavi uganke. Naslov sobe (npr. `?room=b`)
+ostane v URL-ju tudi po osvežitvi. Pri izbiri **09 · Tipkovnica** kocka na plošči napaja izhodno tipkovnico.
+V razvojnem načinu se približaj zaprtim vratom ali ograji na največ tri metre, usmeri pogled vanje in
+pritisni **O**. Ostanejo odprta do ponovnega nalaganja sobe. Uganke ostanejo nespremenjene.
+Razvojni zagon ne shranjuje rekordov.
+Za običajno igranje in predstavitev uporabi `npm run dev`.
+
 ## Podrobnosti glede ogrodja
 
 ### Vhodni podatki

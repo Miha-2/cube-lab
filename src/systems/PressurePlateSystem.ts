@@ -10,7 +10,7 @@ import { getWorldBoxBounds, syncBoxColliders, type BoxBounds } from "./BoxCollis
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updateLasers } from "./LaserSystem.ts";
-import { updatePuzzleSignals } from "./HubSystem.ts";
+import { heldOpen, updatePuzzleSignals } from "./HubSystem.ts";
 import { computeTransforms } from "./TransformSystem.ts";
 
 // Weight must rest on the button, rather than merely pass above it.
@@ -57,14 +57,14 @@ export function updateSlidingDoors(scene: Scene, dt?: number, geometryMoved = fa
     for (const entity of scene.getEntitiesByComponent(SlidingDoor)) {
         const panel = entity.getComponent(SlidingDoor)!;
         const transform = entity.getComponent(Transform)!;
-        const active = getEntitySignal(entity);
+        const door = entity.parent ?? entity;
+        const active = heldOpen.has(door.getComponent(Transform)!) || getEntitySignal(entity);
         const target = active ? panel.openX : panel.closedX;
         const duration = active ? 0.6 : 0.12;
         const step = dt === undefined ? Infinity : Math.abs(panel.openX - panel.closedX) * Math.max(0, dt) / duration;
         const [x, y, z] = transform.location;
         const nextX = Math.abs(target - x) <= step ? target : x + Math.sign(target - x) * step;
         if (nextX !== x) {
-            const door = entity.parent ?? entity;
             if (dt === undefined) {
                 motors.delete(door);
             } else if (motors.get(door) !== active) {
