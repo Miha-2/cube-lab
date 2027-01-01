@@ -172,19 +172,32 @@ function updateCameraMovement(scene: Scene, transform: Transform, camera: Camera
     vec3.scaleAndAdd(direction, direction, right, rightInput);
     vec3.normalize(direction, direction);
     const sprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
-    // Split fast moves into short collision checks. Apply the moving deck shift just once.
-    const count = sprint ? Math.ceil(dt * 60) : 1;
+    // Stay below the 20 cm rim so a long frame cannot skip the plate's first step.
+    const travel = (sprint ? sprintSpeed : cameraSpeed) * dt;
+    const count = forwardInput || rightInput ? Math.ceil(travel / .18) : 1;
     const start = transform.location;
+    const wasAirborne = verticalVelocity !== 0;
     const shift = bridgeShift(scene, start, playerHalfWidth, playerEyeHeight, playerHalfWidth);
     for (let i = 0; i < count; i++) {
-        movePlayer(scene, transform, dt / count, direction, sprint, i === 0 ? shift : 0);
+        const respawned = movePlayer(scene, transform, dt / count, direction, sprint, i === 0 ? shift : 0);
+        if (respawned) {
+            if (camera) camera.sprint = 0;
+            return;
+        }
     }
     if (camera) {
         // Ignore platform travel and pushing against a wall. Zoom takes priority.
         const dx = transform.location[0] - start[0] - shift;
         const dz = transform.location[2] - start[2];
-        const running = sprint && !heldKeys.has("KeyQ") && camera.zoom === 1 &&
-            Math.hypot(dx, dz) > cameraSpeed * dt * 1.01;
+        const speed = Math.hypot(dx, dz) / dt;
+        const canSprint = sprint && !heldKeys.has("KeyQ") && camera.zoom === 1;
+        // Air movement uses walking speed. Carry existing blur and FOV through
+        // the jump without starting a sprint in midair or changing jump distance.
+        if (canSprint && (wasAirborne || verticalVelocity !== 0) && speed >= cameraSpeed * .99) {
+            camera.sprint *= Math.exp(-.5 * dt);
+            return;
+        }
+        const running = canSprint && speed > cameraSpeed * 1.01;
         const target = running ? 1 : 0;
         const rate = running ? 5 : 7;
         camera.sprint += Math.sign(target - camera.sprint) * Math.min(Math.abs(target - camera.sprint), rate * dt);
@@ -234,6 +247,7 @@ function movePlayer(scene: Scene, transform: Transform, dt: number, direction: v
     // Move the look target with the camera to preserve its direction.
     transform.location = next;
     transform.target = vec3.add([0, 0, 0], transform.target, offset);
+    return !!checkpoint;
 }
 
 // Updates game logic once per frame. Delta time is in seconds.

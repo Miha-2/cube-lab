@@ -87,3 +87,52 @@ key('KeyQ');
 updateGame(scene, 0.1);
 updateGame(scene, 0.1);
 close(lens.perspectiveProjection[5], scale * 3);
+
+// A single 30 Hz walk used to cross both the 4 cm rim and the 12 cm button.
+setGameInputPaused(false);
+key('KeyW');
+const { SignalState } = await import('../dist/components/SignalState.js');
+for (const [name, x, z] of [
+    ['R07_PressurePlate', 5.32, -26.82],
+    ['R08_PressurePlate', 14.2, -42.75],
+    ['R09_ExitPressurePlate', 4.83, -48.48],
+]) {
+    for (const fps of [15, 30, 60, 120]) {
+        camera.location = [x + 1.11, 1.7, z];
+        camera.target = [x, 1.7, z];
+        const frames = Math.ceil(.14 * fps);
+        for (let i = 0; i < frames; i++) updateGame(scene, 1 / fps);
+        close(camera.location[0], x + 1.11 - 7 * frames / fps);
+        close(camera.location[1], 1.86);
+        assert(scene.getEntityByName(name).getComponent(SignalState).active, name);
+    }
+}
+
+// Approach the corner of the exit plate diagonally after a long frame.
+camera.location = [5.94, 1.7, -49.59];
+camera.target = [4.83, 1.7, -48.48];
+updateGame(scene, .1);
+close(camera.location[0], 5.94 - .7 / Math.sqrt(2));
+close(camera.location[1], 1.86);
+
+// Sprint into a jump across the clear strip in front of the gate.
+for (const fps of [30, 60, 120]) {
+    camera.location = [4.5, 1.7, -28.7];
+    camera.target = [6, 1.7, -28.7];
+    key('ShiftLeft');
+    for (let i = 0; i < fps / 5; i++) updateGame(scene, 1 / fps);
+    close(lens.sprint, 1);
+    key('Space');
+    for (let i = 0; i < fps * .4; i++) updateGame(scene, 1 / fps);
+    assert(camera.location[1] > 1.7);
+    close(lens.sprint, Math.exp(-.2));
+    for (let i = 0; i < fps * .6; i++) {
+        const previous = lens.sprint;
+        updateGame(scene, 1 / fps);
+        assert(lens.sprint > .6 && Math.abs(lens.sprint - previous) <= 5 / fps + 1e-6);
+    }
+    close(camera.location[1], 1.7);
+    close(lens.sprint, 1);
+    key('Space', false);
+    key('ShiftLeft', false);
+}
