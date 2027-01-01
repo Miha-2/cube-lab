@@ -54,7 +54,7 @@ pdftitle={Cube Lab – pobeg iz laboratorija},pdfauthor={\avtorji},pdflang=sl-SI
 \endgroup
 \newpage
 \vrh{Uvod}
-\slika{lab}{Začetna soba. Svetleče stranice ločijo premično kocko od sivih tal in sten. Na vrhu sta čas igranja in število sličic na sekundo.}
+\slika{lab}{Začetna soba. Svetleči znak označuje premično kocko, namig nad njo pa pokaže, kako jo primemo. Na vrhu sta čas igranja in število sličic na sekundo.}
 
 \tema{Zasnova in cilj igre}
 Kako priti skozi vrata, če se zaprejo takoj, ko stopimo s pritisne plošče? V prvi sobi igre Cube Lab lahko igralec na ploščo postavi kocko. Vrata ostanejo odprta, igralec pa lahko nadaljuje pot. Pozneje mora sam ugotoviti, kdaj lahko kocko varno odnese drugam.
@@ -104,7 +104,7 @@ Premik je odvisen od časa med sličicama. Igralec lahko skoči le s podlage. Me
 Prizor naložimo iz datoteke glTF v binarni obliki GLB \sklic{1}. V jeziku TypeScript smo v okviru ogrodja RGTI povezali geometrijo, materiale in luči s sistemi za uganke. Izris poteka prek vmesnika WebGPU, senčilnike pa smo napisali v jeziku WGSL \sklic{2}.
 
 \tema{Teksture, preslikava normal in paralaksa}
-Na tleh koordinati UV določimo iz položaja oglišča, na kockah pa smer projekcije izberemo glede na normalo ploskve. Vzorčevalnik s temi koordinatami prebere barvo iz teksture. Vzorec na ohišju kocke zato ostane pritrjen nanjo tudi med prenašanjem.
+Na tleh koordinati UV določimo iz položaja oglišča, na kockah pa glede na položaj oglišča v lokalnem koordinatnem sistemu. Vzorčevalnik s temi koordinatami prebere barvo iz teksture. Za svetleči znak na kocki uporabimo isti logotip kot v meniju. Njegova oblika določa, kateri deli ploskve oddajajo svetlobo.
 
 Za vsako točko ploščice izračunamo oddaljenost od roba. Bliže ko smo robu, bolj se površina navidezno nagne proti fugi. V rdečem in zelenem kanalu teksture shranimo dve komponenti normale, v modrem pa višino površine.
 
@@ -124,8 +124,8 @@ Za vsak prostor vnaprej zajamemo šest pogledov v kubično teksturo \sklic{8}. S
 \vrh{Učinki v sliki}
 \tema{Ambientno zastiranje}
 Iz globine prizora obnovimo položaj površine in ocenimo normalo. Za ambientno zastiranje v prostoru zaslona (SSAO) \sklic{9} preverimo dvanajst vzorcev v spirali. Če bližnja geometrija zastira prostor nad površino, točko potemnimo.
-\par\includegraphics[width=.492\linewidth,trim=270bp 100bp 270bp 245bp,clip]{offssao.jpg}\hfill
-\includegraphics[width=.492\linewidth,trim=270bp 100bp 270bp 245bp,clip]{blizu.jpg}\par
+\par\includegraphics[width=.492\linewidth,trim=270bp 120bp 270bp 180bp,clip]{offssao.jpg}\hfill
+\includegraphics[width=.492\linewidth,trim=270bp 120bp 270bp 180bp,clip]{blizu.jpg}\par
 \opis{Brez SSAO (levo) in z njim (desno). Razlika je najbolj vidna na tleh pod kocko in ob stiku stene s tlemi.}
 
 \tema{Sij in tonska preslikava}
