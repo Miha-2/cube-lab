@@ -1,3 +1,4 @@
+import { labWalls, wallTest } from "./WallOcclusion.ts";
 import { ShadowMap } from "./ShadowMap.ts";
 import { LaserSparks } from "./LaserSparks.ts";
 import { Carryable } from "../components/Carryable.ts";
@@ -28,6 +29,7 @@ export class LitRenderer {
     private readonly cameraBuffer: GPUBuffer;
     private readonly camera: Entity;
     private readonly environmentSampler: GPUSampler;
+    private readonly walls;
     private readonly frustum = new ViewFrustum();
     private readonly meshBounds = new Map<Mesh, ReturnType<typeof getMeshBounds>>();
     private readonly frameBindGroupLayout: GPUBindGroupLayout;
@@ -63,6 +65,7 @@ export class LitRenderer {
         }
         this.device = renderState.device;
         this.camera = camera;
+        this.walls = labWalls(scene);
         this.effects = renderState.effects;
         this.environmentSampler = this.device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
 
@@ -387,14 +390,19 @@ export class LitRenderer {
     // scene: the scene to render
     render(pass: GPURenderPassEncoder, scene: Scene, target: "hdr" | "msaa" | "direct",
         projection: mat4 | undefined = this.camera.getComponent(Camera)?.perspectiveProjection,
-        view: mat4 | null | undefined = this.camera.getComponent(Transform)?.viewMatrix
+        view?: mat4 | null
     ) {
+        // Reflection captures supply their own view, unrelated to the player's eye.
+        const camera = this.camera.getComponent(Transform);
+        const hidden = camera && view === undefined ? wallTest(this.walls, camera.location) : undefined;
+        view ??= camera?.viewMatrix;
         const pipelines = this[target];
         if (projection && view) this.frustum.update(projection, view);
 
         const frame = this.updateLights(scene);
         pass.setBindGroup(0, frame);
-        for (const entity of scene.entities) {
+        let activePipeline: GPURenderPipeline | undefined;
+        for (const entity of scene.getEntitiesByComponent(Mesh)) {
             const mesh = entity.getComponent(Mesh);
             if (!mesh) {
                 continue;
@@ -404,7 +412,7 @@ export class LitRenderer {
             const world = entity.getComponent(Transform)?.worldMatrix;
             const bounds = this.meshBounds.get(mesh);
             // Skinning can move vertices outside the bind-pose bounds.
-            if (projection && view && world && bounds && !skin && !this.frustum.intersectsMesh(bounds, world)) continue;
+            if (projection && view && world && bounds && !skin && !this.frustum.intersectsMesh(bounds, world, hidden)) continue;
 
             const panel = entity.getComponent(SlidingDoor);
             if (panel && entity.getComponent(Transform)?.location[0] === panel.openX) continue;
@@ -425,8 +433,11 @@ export class LitRenderer {
 
                 const skinBindGroup = this.skinBindGroups.get(entity);
                 if (!skin || !skinBindGroup || !primitive.skinVertexBuffer) {
-                    pass.setPipeline(panel ? pipelines.panel : pipelines.regular);
+                    const pipeline = panel ? pipelines.panel : pipelines.regular;
+                    if (pipeline !== activePipeline) pass.setPipeline(pipeline);
+                    activePipeline = pipeline;
                 } else {
+                    activePipeline = pipelines.skinned;
                     pass.setPipeline(pipelines.skinned);
                     pass.setBindGroup(3, this.skinBindGroups.get(entity));
                     pass.setVertexBuffer(1, primitive.skinVertexBuffer);

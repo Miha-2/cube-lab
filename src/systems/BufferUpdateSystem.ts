@@ -141,21 +141,21 @@ export function _writeMaterialBuffer(state: RenderState, entity: Entity) {
 // state: the render state
 // scene: the current scene
 export function updateBuffers(state: RenderState, scene: Scene, seconds = 0) {
-    // We only update buffers that likely change every frame.
-    // Change if your buffer update requirements are different.
-    for (const entity of scene.entities) {
-        const mesh = entity.getComponent(Mesh);
-        if (mesh?.verticesDirty) {
+    for (const entity of scene.getEntitiesByComponent(Mesh)) {
+        const mesh = entity.getComponent(Mesh)!;
+        if (mesh.verticesDirty) {
             _writeMeshBuffers(state, entity);
             mesh.verticesDirty = false;
         }
-        const indicator = entity.getComponent(SignalIndicator);
-        if (indicator?.dirty) {
+    }
+    for (const entity of scene.getEntitiesByComponent(SignalIndicator)) {
+        const indicator = entity.getComponent(SignalIndicator)!;
+        if (indicator.dirty) {
             _writeMaterialBuffer(state, entity);
             indicator.dirty = false;
         }
-        _writeCameraBuffer(state, entity, seconds);
-        _writeTransformBuffer(state, entity);
-        _writeSkinBuffer(state, entity);
     }
+    for (const entity of scene.getEntitiesByComponent(Camera)) _writeCameraBuffer(state, entity, seconds);
+    for (const entity of scene.getEntitiesByComponent(Transform)) _writeTransformBuffer(state, entity);
+    for (const entity of scene.getEntitiesByComponent(Skin)) _writeSkinBuffer(state, entity);
 }

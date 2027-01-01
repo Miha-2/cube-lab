@@ -272,6 +272,7 @@ fn shade(input: VertexOutput) -> FragmentOutput {
     }
     let texel = textureSampleLevel(baseTexture, textureSampler, uv, 0.0);
     let base = texel * material.baseColorFactor;
+    let direction = reflect(-viewDirection, normal);
     var direct = vec3f(0.0);
     for (var i = 0u; i < arrayLength(&lights); i++) {
         let light = lights[i];
@@ -293,8 +294,8 @@ fn shade(input: VertexOutput) -> FragmentOutput {
             continue;
         }
         // Phong highlight peaks when the reflection points toward the camera.
-        let reflected = reflect(-lightDirection, normal);
-        let specular = pow(max(dot(reflected, viewDirection), 0.0), 32.0);
+        // Reflect the view once per fragment instead of reflecting every light.
+        let specular = pow(max(dot(direction, lightDirection), 0.0), 32.0);
         let rangeFactor = max(1.0 - relativeDistanceSquared * relativeDistanceSquared, 0.0);
         var attenuation = rangeFactor / safeDistanceSquared;
         if (directional) {
@@ -312,7 +313,6 @@ fn shade(input: VertexOutput) -> FragmentOutput {
     }
     var color = base.rgb * 0.05 + direct * 0.22 + emission * 1.1;
     if (effects.reflections != 0u && material.environmentStrength > 0.0) {
-        let direction = reflect(-viewDirection, normal);
         let room = reflectionRoom(input.worldPosition.xz);
         let lookup = boxProjectedDirection(input.worldPosition, direction, roomBounds[room]);
         let captured = textureSampleLevel(environmentMap, environmentSampler, lookup, room, 0.0).rgb;

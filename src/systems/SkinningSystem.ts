@@ -45,7 +45,7 @@ function _computeSkinForEntity(entity: Entity) {
 // that have skeleton animation (skinning).
 // scene: the scene
 export function computeSkins(scene: Scene) {
-    for (const entity of scene.entities) {
+    for (const entity of scene.getEntitiesByComponent(Skin)) {
         _computeSkinForEntity(entity);
     }
 }

@@ -41,7 +41,7 @@ export class ViewFrustum {
         }
     }
 
-    intersectsMesh({ center, halfSize }: MeshBounds, world: mat4) {
+    intersectsMesh({ center, halfSize }: MeshBounds, world: mat4, hidden?: (x: number, y: number, z: number, hx: number, hy: number, hz: number) => boolean) {
         const [x, y, z] = vec3.transformMat4(this.worldCenter, center, world);
         const [hx, hy, hz] = halfSize;
         const extentX = Math.abs(world[0]) * hx + Math.abs(world[4]) * hy + Math.abs(world[8]) * hz;
@@ -51,6 +51,6 @@ export class ViewFrustum {
             const extent = Math.abs(a) * extentX + Math.abs(b) * extentY + Math.abs(c) * extentZ;
             if (a * x + b * y + c * z + d + extent < -0.0001) return false;
         }
-        return true;
+        return !hidden?.(x, y, z, extentX, extentY, extentZ);
     }
 }

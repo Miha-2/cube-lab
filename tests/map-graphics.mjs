@@ -70,3 +70,18 @@ for (const entity of scene.getEntitiesByComponent(Mesh)) {
         assert(part.material.baseColor instanceof Float32Array, entity.name + ' must upload a typed color');
     }
 }
+
+assert(!scene.entities.some(e => e.name?.includes('R04_Detail_BatteryRack')), 'Keep Relay cables and collision clear');
+for (const entity of scene.getEntitiesByComponent(Mesh).filter(e => e.name?.includes('Detail_Lockers'))) {
+    assert(parts(entity.name).every(p => p.material.emission.every(value => value === 0)));
+}
+
+const { labWalls, wallTest } = await import('../dist/renderers/WallOcclusion.js');
+const walls = labWalls(scene);
+const hidden = wallTest(walls, [10, 1.7, -6]);
+assert(hidden(6, 1, -10, .1, .2, .1), 'Cull a box behind the solid section of the north wall');
+assert(!hidden(10, 1, -10, .1, .2, .1), 'Keep sight through the doorway');
+assert(!hidden(8, 1, -10, .5, .2, .5), 'Keep boxes partially visible through the doorway');
+assert(!hidden(6, 1, -10, .1, 4, .1), 'Keep boxes extending above the wall');
+assert(!hidden(8.5, 1, -7, .1, .2, .1), 'Keep boxes in front of the wall');
+assert.equal(wallTest(walls, [10, -1, -36]), undefined, 'Do not cull against room walls in the pit');
