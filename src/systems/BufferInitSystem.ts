@@ -88,7 +88,7 @@ function _createMeshBuffer(state: RenderState, entity: Entity) {
 function createMateralBuffer(state: RenderState, material: Material) {
     if (material instanceof BasicMaterial) {
         material.uniformBuffer = state.device.createBuffer({
-            size: 8 * 4,
+            size: 12 * 4, // Two vec4 values and a flag, padded to 16-byte alignment.
             usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM
         });
     }

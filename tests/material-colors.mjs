@@ -30,12 +30,15 @@ try {
     const polished = await parser.parseMaterial(5);
     assert.ok(Math.abs(polished.environmentStrength - 0.39) < 0.000001);
     const { _writeMaterialBuffer } = await server.ssrLoadModule('/src/systems/BufferUpdateSystem.ts');
-    const packed = new Float32Array(8);
+    const packed = new Float32Array(12);
     polished.uniformBuffer = {};
     const queue = { writeBuffer(buffer, offset, data) { packed.set(data, offset / 4); } };
     const mesh = { getPrimitivesByMaterial: () => [{ material: polished }] };
     _writeMaterialBuffer({ device: { queue } }, { getComponent: () => mesh });
-    assert.deepEqual(packed, new Float32Array([1, 1, 1, 1, 1, 0.25, 0, 0.39]));
+    assert.deepEqual(packed, new Float32Array([1, 1, 1, 1, 1, 0.25, 0, 0.39, 0, 0, 0, 0]));
+    polished.texturedEmission = true;
+    _writeMaterialBuffer({ device: { queue } }, { getComponent: () => mesh });
+    assert.equal(packed[8], 1, 'The emission mask flag follows the reflection strength');
     const glowing = await parser.parseMaterial(3);
     [0.2, 1, 2, 0].forEach((value, i) => assert.ok(Math.abs(glowing.emission[i] - value) < 0.000001));
     assert.deepEqual([...(await parser.parseMaterial(4)).emission], [1, 0.25, 0, 0]);

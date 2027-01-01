@@ -198,6 +198,7 @@ export class GLTFParser {
                         const source = primitive.material;
                         if (!(source instanceof BasicMaterial)) continue;
                         const material = new BasicMaterial(source.baseTexture, vec4.clone(source.baseColor));
+                        material.name = source.name;
                         material.emission = vec4.clone(source.emission);
                         const reflectiveShell = isCube && vec4.squaredLength(source.emission) === 0;
                         material.environmentStrength = reflectiveShell ? 0.035 : source.environmentStrength;
@@ -569,6 +570,7 @@ export class GLTFParser {
             : await createTempTexture();
         const factor = pbrSpec?.baseColorFactor ?? [1, 1, 1, 1];
         const material = new BasicMaterial(texture, vec4.fromValues(...factor));
+        material.name = materialSpec.name;
         // Smooth non-metals reflect a small fraction of the environment as well.
         const metallic = pbrSpec?.metallicFactor ?? 1;
         const roughness = pbrSpec?.roughnessFactor ?? 1;

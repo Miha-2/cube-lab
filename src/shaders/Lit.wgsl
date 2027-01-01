@@ -104,6 +104,7 @@ struct Material {
     baseColorFactor: vec4f,
     emission: vec3f,
     environmentStrength: f32,
+    texturedEmission: f32,
 }
 
 struct RoomBounds {
@@ -265,7 +266,8 @@ fn shade(input: VertexOutput) -> FragmentOutput {
             }
         }
     }
-    let base = textureSampleLevel(baseTexture, textureSampler, uv, 0.0) * material.baseColorFactor;
+    let texel = textureSampleLevel(baseTexture, textureSampler, uv, 0.0);
+    let base = texel * material.baseColorFactor;
     var direct = vec3f(0.0);
     for (var i = 0u; i < arrayLength(&lights); i++) {
         let light = lights[i];
@@ -298,7 +300,7 @@ fn shade(input: VertexOutput) -> FragmentOutput {
         let radiance = light.colorInvRangeSquared.rgb * (light.vectorIntensity.w * attenuation);
         direct += radiance * (base.rgb * diffuse + vec3f(0.15 * specular));
     }
-    var emission = material.emission;
+    var emission = select(material.emission, material.emission * texel.rgb, material.texturedEmission > 0.0);
     if (effects.laserEffects != 0u && input.beamDistance >= 0.0) {
         let phase = fract(input.beamDistance / 1.8 - camera.seconds * 1.25);
         let pulse = 1.0 - smoothstep(0.0, 0.16, abs(phase - 0.5));

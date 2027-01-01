@@ -6,6 +6,7 @@ import { mat4, quat, vec3, vec4 } from "gl-matrix";
 import { BoxCollider } from "./components/BoxCollider.ts";
 import { Carryable } from "./components/Carryable.ts";
 import { PressurePlate } from "./components/PressurePlate.ts";
+import { createCubePanel, finishCube } from "./CubeFinish.ts";
 import { Camera } from "./components/Camera.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Entity } from "./Entity.ts";
@@ -71,38 +72,30 @@ async function textureMetal(scene: Scene) {
     const [tileColor, tileNormal, satinColor] = await Promise.all(
         [floorPixels, normals, shell].map(data => createImageBitmap(new ImageData(data, size, size)))
     );
+    const panelTexture = await createCubePanel();
     for (const entity of scene.getEntitiesByComponent(Mesh)) {
         const parts = entity.getComponent(Mesh)!.getPrimitivesByMaterial(BasicMaterial);
         if (!parts?.length) continue;
         const cube = entity.getComponent(Carryable);
         const floor = /^R\d+_(Annex|Entry|Far|Landing|Pit)?Floor(_|$)/.test(entity.name ?? "");
-        if (!cube && !floor) continue;
+        if (cube) {
+            for (const part of parts) finishCube(part, satinColor, panelTexture);
+            continue;
+        }
+        if (!floor) continue;
         // Only the first primitive of each floor module is the flat tile surface.
-        for (const part of floor ? [parts[0]] : parts) {
-            const original = part.material as BasicMaterial;
-            const metal = floor ? tileColor : satinColor;
-            if (original.baseTexture === metal || vec4.squaredLength(original.emission)) continue;
-            // Keep the shared wall materials and emissive cube faces intact.
-            const surface = new BasicMaterial(metal, original.baseColor);
-            if (floor) surface.normalTexture = tileNormal;
-            surface.environmentStrength = original.environmentStrength;
-            part.material = surface;
-            // Floors have no UVs and some cube panels have collapsed UVs.
-            // Project along the dominant local normal so the pattern follows carried cubes.
-            const v = part.vertices;
-
-            for (let i = 0; i < v.length; i += floatsPerVertex) {
-                if (floor) {
-                    // U follows +X and V follows cross(+Y, +X) = -Z.
-                    v[i + 6] = v[i];
-                    v[i + 7] = -v[i + 2];
-                    v.set([1, 0, 0], i + 8);
-                    continue;
-                }
-                const nx = Math.abs(v[i + 3]), ny = Math.abs(v[i + 4]), nz = Math.abs(v[i + 5]);
-                v[i + 6] = nx > Math.max(ny, nz) ? v[i + 2] : v[i];
-                v[i + 7] = ny >= Math.max(nx, nz) ? v[i + 2] : v[i + 1];
-            }
+        const part = parts[0];
+        const original = part.material as BasicMaterial;
+        if (original.baseTexture === tileColor || vec4.squaredLength(original.emission)) continue;
+        const surface = new BasicMaterial(tileColor, original.baseColor);
+        surface.normalTexture = tileNormal;
+        surface.environmentStrength = original.environmentStrength;
+        part.material = surface;
+        const v = part.vertices;
+        for (let i = 0; i < v.length; i += floatsPerVertex) {
+            v[i + 6] = v[i];
+            v[i + 7] = -v[i + 2];
+            v.set([1, 0, 0], i + 8);
         }
     }
 }
