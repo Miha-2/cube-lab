@@ -1,3 +1,4 @@
+import { createPuzzleCodes } from "./PuzzleCodes.ts";
 import { Light, LightType } from "./components/Light.ts";
 import { Mesh } from "./components/Mesh.ts";
 import { BasicMaterial } from "./data/Material.ts";
@@ -158,7 +159,7 @@ async function downloadMap(url: string, onProgress?: (fraction: number) => void)
     return data;
 }
 
-export async function createStarterScene(onProgress?: (fraction: number) => void) {
+export async function createStarterScene(onProgress?: (fraction: number) => void, codes = createPuzzleCodes()) {
     const parser = new GLTFParser();
     await parser.setBinary(await downloadMap("data/map/map.glb", onProgress));
     connectRoomWiring(parser.data);
@@ -176,7 +177,7 @@ export async function createStarterScene(onProgress?: (fraction: number) => void
     initializeBridges(scene);
     initializeCubeCarry(scene);
     initializeLasers(scene, parser.data);
-    initializeHub(scene, parser.data);
+    initializeHub(scene, parser.data, codes);
     updateSlidingDoors(scene);
 
     const spawn = scene.getEntityByName("R01_PlayerSpawn")?.getComponent(Transform);

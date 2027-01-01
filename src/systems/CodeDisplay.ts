@@ -72,6 +72,39 @@ function geometry(code: string, pitch: number, beveled: boolean) {
     return { vertices, indices };
 }
 
+// Replace baked digits before GPU upload. Keep the material and transform
+// of the original sign, including Storage B's initially hidden scale.
+export function setClueDigits(scene: Scene, name: string, value: string, origin: vec3,
+    scale: [number, number], keepSymbol = false) {
+    const parts = displayPart(scene, name).getComponent(Mesh)?.getPrimitivesByMaterial(BasicMaterial);
+    if (!parts?.length) throw Error("Missing clue geometry: " + name);
+    const original = parts[0];
+    const { vertices, indices } = geometry(value, 0.4, true);
+    for (let i = 0; i < vertices.length; i += floatsPerVertex) {
+        vertices[i] = vertices[i] * scale[0] + origin[0];
+        vertices[i + 1] = vertices[i + 1] * scale[1] + origin[1];
+        vertices[i + 2] = origin[2];
+    }
+    if (keepSymbol) {
+        // The GLB combines the outline and digit. Only the digit lies entirely
+        // inside the central 20 cm radius of the sign in local coordinates.
+        const v = original.vertices;
+        const remap = new Map<number, number>();
+        for (let i = 0; i < original.indices.length; i += 3) {
+            const tri = original.indices.subarray(i, i + 3);
+            if (tri.every(j => Math.hypot(v[j * floatsPerVertex], v[j * floatsPerVertex + 1]) < 0.2)) continue;
+            for (const j of tri) {
+                if (!remap.has(j)) {
+                    remap.set(j, vertices.length / floatsPerVertex);
+                    vertices.push(...v.subarray(j * floatsPerVertex, (j + 1) * floatsPerVertex));
+                }
+                indices.push(remap.get(j)!);
+            }
+        }
+    }
+    parts[0] = new Primitive(new Float32Array(vertices), new Uint16Array(indices), original.material);
+}
+
 function readout(scene: Scene, parent: Entity, material: Material, code: string,
     location: vec3, scale: vec3, label = code === "✓" ? "Check" : "Digits", slots?: Transform[], slotSpacing?: number) {
     const pitch = slotSpacing ? slotSpacing / scale[0] : 0.4;

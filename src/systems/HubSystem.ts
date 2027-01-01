@@ -1,3 +1,4 @@
+import { exitClues, type PuzzleCodes } from "../PuzzleCodes.ts";
 import { vec3 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { SignalState } from "../components/SignalState.ts";
@@ -7,7 +8,7 @@ import type { Scene } from "../Scene.ts";
 import { getBoxHitDistance, getWorldBoxBounds, type BoxBounds } from "./BoxCollisionSystem.ts";
 import { getHeldCubeCollider } from "./CubeCarrySystem.ts";
 import { setSignalActive } from "./SignalSystem.ts";
-import { createExitDisplay, createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
+import { setClueDigits, createExitDisplay, createHubDisplay, createStorageDisplay } from "./CodeDisplay.ts";
 
 type Keypad = {
     kind: "hub" | "storage" | "exit";
@@ -41,8 +42,6 @@ type Hub = {
     exitPlate: SignalState;
 };
 
-// The exported display is blank. Its reward is separate from the A/B clues.
-const storageOutput = "36";
 const hubs = new WeakMap<Scene, Hub>();
 
 function mapCollider(scene: Scene, name: string) {
@@ -67,22 +66,7 @@ function createKeypad(scene: Scene, terminal: SignalState, code: string, kind: K
     return { terminal, code, pedestal, bounds, kind, ...display };
 }
 
-// Match the order on the wall to the four symbol/number signs exported with the rooms.
-function exitCombination(map: GlTF, order: string) {
-    const icons: Record<string, string> = { triangle: "△", diamond: "◇", circle: "○", square: "□" };
-    const clues = new Map<string, string>();
-    for (const node of map.nodes ?? []) {
-        const pair = String(node.extras?.symbol_number_pair ?? "").match(/_([a-z]+)_(\d)$/i);
-        if (pair) clues.set(pair[1].toLowerCase(), pair[2]);
-    }
-    const names = order.toLowerCase().split(/\s*,\s*/);
-    if (names.length !== 4 || names.some(name => !icons[name] || !clues.has(name))) {
-        throw Error("Missing exit symbols or matching clues.");
-    }
-    return { code: names.map(name => clues.get(name)).join(""), symbols: names.map(name => icons[name]) };
-}
-
-export function initializeHub(scene: Scene, map: GlTF) {
+export function initializeHub(scene: Scene, map: GlTF, codes: PuzzleCodes) {
     const terminal = scene.getEntityByName("R02_FourDigitKeypad")?.getComponent(SignalState);
     if (!terminal) return;
     function signal(name: string) {
@@ -91,14 +75,14 @@ export function initializeHub(scene: Scene, map: GlTF) {
         return state;
     }
 
-    const extras = (name: string) => map.nodes?.find(node => node.name === name)?.extras;
-    const sign = map.nodes?.find(node => /^R05_.*CodeSign$/.test(node.name ?? ""));
-    const power = String(sign?.extras?.display_text).match(/\d{2}$/)?.[0];
-    const storageA = extras("R06_StorageAClue")?.clue_value;
-    const storageB = extras("R06_StorageBClue")?.clue_value;
-    const input = `${storageA}${storageB}`;
-    if (!power || !/^\d{2}$/.test(input) || input === storageOutput) {
-        throw Error("The hub requires a generator code and two storage clues distinct from the output.");
+    const { power, storageInput: input, storageOutput } = codes;
+    setClueDigits(scene, "R05_GeneratorCodeSign__Digits", power, [0.28, -0.108, 0.066], [0.28, 0.54]);
+    setClueDigits(scene, "R06_StorageAClue__Digit", input[0], [0, 0, 0], [1, 0.9]);
+    setClueDigits(scene, "R06_StorageBClue__Digit", input[1], [0, 0, 0], [1, 0.9]);
+    const signs = exitClues(map, codes.exit);
+    for (const sign of signs) {
+        const y = sign.symbol === "△" ? -0.078 : 0;
+        setClueDigits(scene, sign.mesh, sign.digit, [0, y, 0.05], [0.49, 0.39], true);
     }
     const clue = scene.getEntityByName("R06_StorageBClue__Digit");
     const clueB = clue?.getComponent(Transform);
@@ -126,7 +110,6 @@ export function initializeHub(scene: Scene, map: GlTF) {
     signal("R07_SideRoomDoor").source = signal("R07_LaserBeam").id;
     signal("R09_LeftDoor").source = signal("R08_LaserBeam").id;
     const exit = signal("R09_ExitKeypad");
-    const combination = exitCombination(map, String(extras(exit.id)?.symbol_order));
     const code = power + storageOutput;
     hubs.set(scene, {
         sideDoors,
@@ -146,8 +129,8 @@ export function initializeHub(scene: Scene, map: GlTF) {
         fencePlate: signal("R07_PressurePlate"),
         fenceLatch: signal("R09_WallLever"),
         exit: {
-            ...createKeypad(scene, exit, combination.code, "exit", createExitDisplay(scene, combination.code)),
-            symbols: combination.symbols
+            ...createKeypad(scene, exit, codes.exit, "exit", createExitDisplay(scene, codes.exit)),
+            symbols: signs.map(sign => sign.symbol)
         },
         exitPlate: signal("R09_ExitPressurePlate")
     });
