@@ -1,4 +1,4 @@
-import { vec3 } from "gl-matrix";
+import { vec3, vec4 } from "gl-matrix";
 import { BoxCollider } from "../components/BoxCollider.ts";
 import { Mesh } from "../components/Mesh.ts";
 import { ProceduralAnimation, ProceduralAnimationChannel } from "../components/ProceduralAnimation.ts";
@@ -30,7 +30,7 @@ async function canvasMaterial() {
             pixels.set([color[0] + weave, color[1] + weave, color[2] + weave, 255], (y * width + x) * 4);
         }
     }
-    return new BasicMaterial(await createImageBitmap(new ImageData(pixels, width, height)), [1, 1, 1, 1]);
+    return new BasicMaterial(await createImageBitmap(new ImageData(pixels, width, height)), vec4.fromValues(1, 1, 1, 1));
 }
 
 function drape(vertices: Float32Array, time: number) {

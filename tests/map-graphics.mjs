@@ -63,3 +63,10 @@ for (const door of doors) {
         for (const part of parts(name)) checkBothSides(part, offset, name);
     }
 }
+
+// WebGPU rejects plain arrays even when they satisfy gl-matrix's vec4 type.
+for (const entity of scene.getEntitiesByComponent(Mesh)) {
+    for (const part of entity.getComponent(Mesh).getPrimitivesByMaterial(BasicMaterial) ?? []) {
+        assert(part.material.baseColor instanceof Float32Array, entity.name + ' must upload a typed color');
+    }
+}
