@@ -13,6 +13,7 @@
         --ink: #0c202a;
       }
       body {
+        background: black;
         width: 100vw;
         height: 100vh;
         box-sizing: border-box;
@@ -42,6 +43,7 @@
         background: #070b1099;
         backdrop-filter: blur(7px);
       }
+      #hud[hidden] { display: none; }
       #overlay[hidden] { display: none; }
       #overlay:is([data-screen=loading], [data-screen=error]) { background: #0c1116; }
       #overlay:has([data-mode=start]:not([hidden])) {
@@ -168,11 +170,91 @@
       .settings input[type=checkbox]::before { content: ""; display: block; width: 15px; height: 15px; margin: 3px; background: white; }
       .settings input:checked { background: var(--blue); }
       .settings input:checked::before { transform: translateX(15px); background: var(--ice); }
-      .panel .stat, #menu-time { font-variant-numeric: tabular-nums; }
-      #menu-time { margin-left: auto; color: var(--ice); }
-      .panel .stat:has(#ending-time) { margin-top: 22px; background: #101519; border: 1px solid #343e45; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
-      #ending-time { color: var(--ice); font-size: 30px; font-weight: 550; }
-      .panel .record { color: var(--ice); }
+      #menu-time { margin-left: auto; color: var(--ice); font-variant-numeric: tabular-nums; }
+
+      #overlay[data-screen=ending] {
+        background:
+          radial-gradient(ellipse 42% 34% at 50% 53%, #10515f70, transparent),
+          radial-gradient(ellipse at 50% 35%, #0c2535, #06101c 58%, #02060e);
+        backdrop-filter: none;
+        isolation: isolate;
+      }
+      #overlay[data-screen=ending]::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(#85f7ff10 1px, transparent 1px),
+                    linear-gradient(90deg, #85f7ff10 1px, transparent 1px);
+        background-size: 64px 64px;
+        background-position: center;
+        mask-image: radial-gradient(ellipse, transparent 26%, black 62%, transparent 90%);
+      }
+      #ending-panel {
+        width: min(960px, 100%);
+        min-width: 0;
+        border: 0;
+        padding: 0 0 8px;
+        box-shadow: none;
+        background: none;
+        text-align: center;
+      }
+      #ending-panel header {
+        justify-content: center;
+        gap: clamp(16px, 2vw, 32px);
+        margin-bottom: clamp(10px, 2.6vh, 30px);
+      }
+      #ending-panel header::before, #ending-panel header::after {
+        content: "";
+        width: min(23vw, 160px);
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #81eaf7a6);
+      }
+      #ending-panel header::after { transform: scaleX(-1); }
+      #ending-panel header img {
+        width: clamp(34px, 9vh, 88px);
+        height: auto;
+        filter: drop-shadow(0 0 12px #55e9f880);
+      }
+      #ending-title {
+        font: 750 clamp(32px, min(12vw, 10vh), 102px)/1.12 system-ui, sans-serif;
+        letter-spacing: -.04em;
+        text-transform: none;
+        margin: 0 0 1.8vh;
+      }
+      #ending-time {
+        display: block;
+        font: 750 min(28vw, 22vh, 224px)/1.1 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -.045em;
+        padding-right: .045em;
+        background: linear-gradient(#e3ffff 14%, #97f3fc 53%, #57cddf 90%);
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 3px 0 #12516b) drop-shadow(0 0 24px #48ebff38);
+      }
+      #ending-time.long { font-size: min(17vw, 18vh, 168px); }
+      #ending-panel .actions { width: min(320px, 90%); margin: clamp(18px, 5vh, 58px) auto 0; }
+      #play-again {
+        min-height: clamp(48px, 8vh, 68px);
+        font-size: clamp(18px, 3vh, 24px);
+        letter-spacing: .09em;
+        background: linear-gradient(#b3f6fa, #82dfe9);
+        border-radius: 4px;
+        box-shadow: inset 0 2px var(--highlight), 0 var(--depth) #237494, 0 8px 26px #46e9ff1a;
+      }
+      @media (forced-colors: active) {
+        #ending-time { color: CanvasText; filter: none; }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #overlay[data-screen=ending] { animation: reveal-result 420ms ease-out; }
+        #ending-panel > * { animation: rise-result 450ms ease-out backwards; }
+        #ending-title { animation-delay: 80ms; }
+        #ending-time { animation-delay: 190ms; }
+        #ending-panel .actions { animation-delay: 340ms; }
+        @keyframes reveal-result { from { opacity: 0; } }
+        @keyframes rise-result { from { opacity: 0; transform: translateY(14px); } }
+      }
       .progress { height: 14px; margin-top: 20px; overflow: hidden; background: #101519; }
       .progress div { height: 100%; background: repeating-linear-gradient(90deg, var(--ice) 0 12px, transparent 12px 15px); }
       .progress.indeterminate div { width: 34%; }
@@ -326,10 +408,9 @@
       </section>
 
       <section id="ending-panel" class="panel" aria-labelledby="ending-title" tabindex="-1" hidden>
-        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="ending-title">Pobeg uspel!</h1></header>
-        <p>Odklenil si izhod in pobegnil iz laboratorija.</p>
-        <p class="stat">Tvoj čas <strong id="ending-time"></strong></p>
-        <p class="stat" id="ending-best"></p>
+        <header><img src="./cube.svg" width="64" height="64" alt="Cube Lab"></header>
+        <h1 id="ending-title">Uspelo ti je!</h1>
+        <strong id="ending-time"></strong>
         <div class="actions"><button id="play-again" class="primary">Igraj znova</button></div>
       </section>
 

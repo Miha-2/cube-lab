@@ -160,21 +160,11 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
             pointerNote.hidden = false;
         },
 
-        showEnding(elapsed: number, best: number | undefined, isRecord: boolean) {
+        showEnding(elapsed: number) {
             show("ending");
-            element("ending-time").textContent = formatTime(elapsed);
-            const bestLine = element("ending-best");
-            bestLine.replaceChildren();
-            if (isRecord) {
-                bestLine.className = "stat record";
-                bestLine.textContent = best === undefined ? "Prvi pobeg!" : "Nov osebni rekord!";
-            } else if (best !== undefined) {
-                bestLine.className = "stat";
-                bestLine.append("Najboljši čas: ");
-                const strong = document.createElement("strong");
-                strong.textContent = formatTime(best);
-                bestLine.append(strong);
-            }
+            const time = element("ending-time");
+            time.textContent = formatTime(elapsed);
+            time.classList.toggle("long", elapsed >= 3600);
             panels.ending.focus({ preventScroll: true });
         },
 

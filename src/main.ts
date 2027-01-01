@@ -1,4 +1,4 @@
-import { mat4, vec4 } from "gl-matrix";
+import { mat4, vec3, vec4 } from "gl-matrix";
 import { RenderState } from "./RenderState.ts";
 import { updateBuffers } from "./systems/BufferUpdateSystem.ts";
 import { prepareRendering } from "./systems/PrepareRenderSystem.ts";
@@ -18,14 +18,14 @@ import { getLeverInteractionTarget } from "./systems/LeverSystem.ts";
 import { getKeypadInteractionTarget } from "./systems/HubSystem.ts";
 import { createKeypadDialog } from "./KeypadDialog.ts";
 import { createOverlay, PlayerFacingError } from "./Overlay.ts";
-import { aaModes, loadBestTime, loadSettings, recordTime, saveSettings } from "./Settings.ts";
+import { aaModes, loadSettings, recordTime, saveSettings } from "./Settings.ts";
 import type { Scene } from "./Scene.ts";
 
 // Longest simulated step. A longer gap (stalled tab, debugger) is not replayed,
 // so the player cannot tunnel through floors or doors after a hitch.
 const maxFrameTime = 0.1;
 
-type GameState = "loading" | "menu" | "playing" | "ended" | "error";
+type GameState = "loading" | "menu" | "playing" | "escaping" | "ended" | "error";
 
 let state: GameState = "loading";
 let settings = loadSettings();
@@ -259,14 +259,34 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     document.addEventListener("pointerlockerror", () => {
         if (state === "menu") overlay.showPointerNote();
     });
+    let escapeTime = 0;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     function finish() {
-        state = "ended";
+        state = "escaping";
+        document.getElementById("hud")!.hidden = true;
         playSound("finish");
         setGameInputPaused(true);
         if (document.pointerLockElement) document.exitPointerLock();
-        const previousBest = loadBestTime();
-        const isRecord = recordTime(elapsed);
-        overlay.showEnding(elapsed, previousBest, isRecord);
+        recordTime(elapsed);
+    }
+
+    function advanceEscape(dt: number) {
+        const duration = reducedMotion ? 0.3 : 1.15;
+        const before = Math.min(1, escapeTime / duration);
+        escapeTime += dt;
+        const progress = Math.min(1, escapeTime / duration);
+        if (!reducedMotion) {
+            // Coast down the exit corridor without changing the direction of view.
+            const shift: vec3 = [0, 0, -1.35 * (progress - before)];
+            const view = cameraTransform!;
+            view.location = vec3.add(vec3.create(), view.location, shift);
+            view.target = vec3.add(vec3.create(), view.target, shift);
+        }
+        canvas.style.opacity = String(1 - progress * progress * (3 - 2 * progress));
+        if (escapeTime >= duration + 0.25) {
+            state = "ended";
+            overlay.showEnding(elapsed);
+        }
     }
 
     // Interaction prompt above the targeted object.
@@ -323,6 +343,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     }
 
     function step(dt: number) {
+        if (state === "escaping") return advanceEscape(dt);
         if (state !== "playing") {
             return;
         }
@@ -354,7 +375,7 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
         try {
             const dt = lastTime === undefined ? 0 : Math.max(0, (timestamp - lastTime) / 1000);
             lastTime = timestamp;
-            if (state !== "playing" && !redraw) {
+            if (state !== "playing" && state !== "escaping" && !redraw) {
                 requestAnimationFrame(frame);
                 return;
             }
