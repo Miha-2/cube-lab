@@ -63,4 +63,19 @@ for (const z of [-32.4, -39.6]) {
     tick(45);
     close(camera.location[2], scene.getEntityByName('R07_FinalRoom_Continuation').getComponent(Transform).location[2]);
 }
+// Keep pressing into the shaft wall while falling past its three-metre seam.
+for (const [z, code] of [[-32.31, 'KeyS'], [-39.69, 'KeyW']]) {
+    camera.location = [5, 1.7, z];
+    camera.target = [5, 1.7, z - 1];
+    tick(2);
+    events.get('keydown')({ code });
+    let lowest = Infinity;
+    for (let frame = 0; frame < 30 && camera.location[2] < -32; frame++) {
+        tick(1);
+        lowest = Math.min(lowest, camera.location[1]);
+    }
+    events.get('keyup')({ code });
+    assert(lowest < -2, 'Shaft wall caught the player above the spikes');
+    close(camera.location[2], scene.getEntityByName('R07_FinalRoom_Continuation').getComponent(Transform).location[2]);
+}
 console.log('PASS: both moving platforms, rider and cargo, jumping, spike recovery.');
