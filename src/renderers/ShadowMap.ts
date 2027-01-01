@@ -50,7 +50,7 @@ export class ShadowMap {
         }
         this.casters = scene.getEntitiesByComponent(Mesh)
             .filter(entity => entity.getComponent(Carryable) ||
-                /_(FreestandingLever|PressurePlate|ExitPressurePlate|LaserEmitter|LaserReceiver|MovingBridge|ExitKeypad)/.test(entity.name ?? ""))
+                /_(FreestandingLever|PressurePlate|ExitPressurePlate|LaserEmitter|LaserReceiver|MovingBridge|ExitKeypad|GeneratorCloth|Capacitors)/.test(entity.name ?? ""))
             .map(entity => ({
                 model: models.get(entity)!,
                 parts: entity.getComponent(Mesh)!.getPrimitivesByMaterial(BasicMaterial) ?? []

@@ -8,6 +8,7 @@ import { getHeldCubeCollider, releaseHeldCube, updateCubeCarry } from "./CubeCar
 import { computeTransforms } from "./TransformSystem.ts";
 import { updateSignalIndicators } from "./SignalSystem.ts";
 import { updatePressurePlates } from "./PressurePlateSystem.ts";
+import { updateCloth } from "./GeneratorCloth.ts";
 import { updateLever } from "./LeverSystem.ts";
 import { animate } from "./AnimationSystem.ts";
 import { bridgeShift, pitRespawn, updateBridges } from "./BridgeSystem.ts";
@@ -253,17 +254,19 @@ export function updateGame(scene: Scene, dt: number) {
     const [x, y, z] = transform.location;
     // A single E press can only activate one target.
     const keypad = updateKeypadTarget(scene, transform);
-    const openKeypad = keypad && interactRequested;
-    const leverAction = updateLever(scene, transform, interactRequested && !keypad);
+    const interact = interactRequested;
+    interactRequested = false;
+    const cloth = !keypad && updateCloth(scene, transform, interact);
+    const leverAction = updateLever(scene, transform, interact && !keypad && !cloth);
     const cubeAction = updateCubeCarry(scene, transform, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
-    }, interactRequested && !keypad && !leverAction, dt);
-    interactRequested = false;
+    }, interact && !keypad && !cloth && !leverAction, dt);
     updatePressurePlates(scene, {
         min: [x - playerHalfWidth, y - playerEyeHeight, z - playerHalfWidth],
         max: [x + playerHalfWidth, y + headClearance, z + playerHalfWidth],
     }, dt);
-    if (keypad) return openKeypad ? "openKeypad" : "keypad";
+    if (keypad) return interact ? "openKeypad" : "keypad";
+    if (cloth) return interact ? undefined : "cloth";
     return leverAction ?? cubeAction;
 }

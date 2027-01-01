@@ -55,26 +55,30 @@ export function addClueProps(scene: Scene) {
         scene.addEntity(entity);
     }
 
-    // Two vented transformer bays between the Power entrance and the code display.
-    const transformer: Part[] = [
-        [dark, [0, 0, 0], [3.26, 2.26, 1.38]],
-        [steel, [0, -1.14, 0], [3.4, 0.18, 1.56]],
-        [steel, [0, 1.14, 0], [3.4, 0.18, 1.56]]
+    // A shallow backing keeps the camera clear of the screen and supports the cloth rail.
+    const rail: Part[] = [
+        [dark, [0, 1.09, 0], [2.94, .08, .16]],
+        [steel, [0, 1.14, 0], [2.98, .02, .17]]
     ];
-    for (const side of [-1, 1]) {
-        transformer.push([casing, [side * 1.62, 0, 0], [0.16, 2.1, 1.48]]);
-        for (const x of [-0.8, 0.8]) {
-            transformer.push(
-                [casing, [x, 0, side * 0.71], [1.46, 1.99, 0.06]],
-                [dark, [x, 0.1, side * 0.75], [1.16, 1.42, 0.04]],
-                [amber, [x, -0.8, side * 0.75], [0.42, 0.045, 0.03]]
-            );
-            for (let i = 0; i < 10; i++) {
-                transformer.push([steel, [x, -0.48 + i * 0.13, side * 0.78], [1.04, 0.055, 0.04]]);
-            }
-        }
+    for (let i = 0; i <= 4; i++) {
+        const x = (i - 2) * .68;
+        rail.push([steel, [x, 1.04, .08], [.095, .16, .08]], [amber, [x, 1.06, .124], [.045, .023, .008]]);
     }
-    place("R05_Transformer", makeProp([1.7, 1.23, 0.8], transformer), -18.2, -15, 90);
+    place("R05_CurtainRail", makeProp([1.49, 1.15, .12], rail), -21.88, -15.96, 90);
+
+    // Low capacitor bank on the side wall leaves a clear aisle to the display.
+    const bank: Part[] = [
+        [dark, [0, -.45, 0], [2.54, .16, .84]],
+        [steel, [0, -.35, 0], [2.48, .04, .8]]
+    ];
+    for (const x of [-.9, -.3, .3, .9]) {
+        bank.push([casing, [x, .045, 0], [.48, .75, .6]],
+            [steel, [x, .45, 0], [.52, .06, .66]],
+            [dark, [x, .04, .31], [.34, .54, .04]],
+            [amber, [x, .23, .334], [.22, .04, .01]]);
+        for (let i = 0; i < 5; i++) bank.push([steel, [x, -.14 + i * .065, .34], [.28, .024, .045]]);
+    }
+    place("R05_Capacitors", makeProp([1.27, .53, .42], bank), -19.58, -10.73, 0);
 
     // Fixed cargo stacks leave the loose puzzle cubes on the right accessible.
     const cargo: Part[] = [];

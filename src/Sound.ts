@@ -1,6 +1,7 @@
 // Each layer sweeps from start to end Hz. Noise uses a moving band-pass filter.
 type Layer = [OscillatorType | "noise", number, number, number, number, number?];
 const effects = {
+    cloth: [["noise", 4200, 1050, .14, .11], ["noise", 2200, 460, .36, .12, .13], ["noise", 820, 150, .32, .16, .48]],
     pickup: [["sine", 220, 520, .14, .09], ["triangle", 440, 1040, .09, .025]],
     drop: [["sine", 135, 44, .16, .15], ["noise", 700, 160, .09, .22]],
     leverOn: [["noise", 1200, 3600, .065, .18], ["triangle", 340, 140, .065, .08, .055]],

@@ -15,6 +15,7 @@ import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { connectRoomWiring } from "./RoomWiring.ts";
 import { initializeLasers } from "./systems/LaserSystem.ts";
 import { addDoorLinings } from "./DoorLinings.ts";
+import { addGeneratorCloth } from "./systems/GeneratorCloth.ts";
 import { addClueProps } from "./ClueProps.ts";
 import type { Scene } from "./Scene.ts";
 import { playerEyeHeight } from "./systems/GameSystem.ts";
@@ -177,6 +178,7 @@ export async function createStarterScene(onProgress?: (fraction: number) => void
     await textureMetal(scene);
     addDoorLinings(scene);
     addClueProps(scene);
+    await addGeneratorCloth(scene);
     computeTransforms(scene);
     addMapColliders(scene);
     initializeBridges(scene);

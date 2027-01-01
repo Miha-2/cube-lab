@@ -6,6 +6,7 @@ import { Camera } from "../components/Camera.ts";
 import { Light, LightType } from "../components/Light.ts";
 import { Mesh } from "../components/Mesh.ts";
 import { SlidingDoor } from "../components/SlidingDoor.ts";
+import { ProceduralAnimation } from "../components/ProceduralAnimation.ts";
 import { Skin } from "../components/Skin.ts";
 import { Transform } from "../components/Transform.ts";
 import { BasicMaterial, Material } from "../data/Material.ts";
@@ -284,7 +285,10 @@ export class LitRenderer {
             const mesh = entity.getComponent(Mesh);
             if (mesh) {
                 const primitives = mesh.getPrimitivesByMaterial(BasicMaterial) ?? [];
-                if (!this.meshBounds.has(mesh)) this.meshBounds.set(mesh, getMeshBounds(primitives));
+                // Procedural meshes can deform beyond their initial bounds.
+                if (!this.meshBounds.has(mesh) && !entity.getComponent(ProceduralAnimation)) {
+                    this.meshBounds.set(mesh, getMeshBounds(primitives));
+                }
 
                 for (const primitive of primitives) {
                     const material = primitive.material as BasicMaterial;

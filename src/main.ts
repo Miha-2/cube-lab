@@ -302,6 +302,9 @@ function run(scene: Scene, renderState: RenderState, canvas: HTMLCanvasElement) 
     };
 
     function getInteractionPrompt(action: ReturnType<typeof updateGame>) {
+        if (action === "cloth") {
+            return { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 - 18, text: "Potegni ponjavo" };
+        }
         const collider = getLeverInteractionTarget(scene) ?? getCubeInteractionTarget(scene);
         const bounds = action === "keypad" ? getKeypadInteractionTarget(scene)?.bounds : collider && getWorldBoxBounds(collider);
         const view = cameraTransform!.viewMatrix;
