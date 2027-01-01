@@ -45,20 +45,26 @@ function drape(vertices: Float32Array, time: number, cover: Cover) {
         const fold = Math.sin(43 * u + 2 * v) + .45 * Math.sin(77 * u - 3 * v);
         const length = 1.74 + .055 * Math.sin(22 * u) + .024 * Math.sin(113 * u);
         const top = cover.top - .09 * sag;
-        const height = top - Math.min(top, 0.5 * 9.81 * t * t) - length * v;
+        // Ease the last part of the drop as the hem drags across the floor.
+        const remaining = top - .5 * 9.81 * t * t;
+        const lift = remaining > .45 ? remaining : Math.max(0, remaining + .45) ** 2 / 1.8;
+        const height = lift - length * v;
         const pull = Math.sin(Math.PI * Math.min(1, t / .78));
         const wave = .22 + .075 * Math.sin(17 * u + 7 * v - 14 * t);
 
-        // Feed the falling length out along the floor in ripples, keeping the folds above it.
-        const laid = Math.max(0, -height);
-        const bunch = Math.sin(9 * u + 2 * v) + .4 * Math.sin(23 * u - 3 * v);
-        const ripple = 17 * laid + 1.6 * bunch + .7 * fold;
-        const settling = Math.max(0, t - .68);
-        const flutter = Math.sin(23 * settling) * Math.max(0, 1 - settling / .32) ** 2;
-        vertices[i] = .041 * fold + pull * wave
-            + (.47 + .09 * bunch) * laid + .021 * Math.sin(ripple) + release * (.08 + .065 * bunch);
-        const wrinkles = (.047 + .017 * bunch) * (1 - Math.cos(ripple)) + .014 * (1 + fold * .6);
-        vertices[i + 1] = .016 + Math.max(0, height) + Math.min(1, laid * 7 + settling * 5) * wrinkles * (1 + .6 * flutter);
+        // A rounded bend turns the falling sheet out onto the floor. The bend
+        // relaxes after impact, leaving a few uneven diagonal creases.
+        const settle = Math.min(1, Math.max(0, (t - .66) / .34));
+        const radius = .22 * (1 - settle) ** 2;
+        const bend = Math.sqrt(height * height + radius * radius);
+        const laid = (bend - height) / 2;
+        const contact = Math.min(1, laid * 4 + settle);
+        const skew = v + .17 * Math.sin(5 * u + 2 * v) - .22 * u;
+        const ridge = Math.exp(-65 * (skew - .48) ** 2);
+        const wrinkles = .018 * (1 + Math.sin(18 * u + 8 * v)) + .07 * ridge + .012 * (1 + fold * .6);
+        vertices[i] = .041 * fold + pull * wave + (.68 + .065 * Math.sin(7 * u)) * laid
+            + release * (.12 + .06 * Math.sin(8 * u + 3 * v));
+        vertices[i + 1] = .016 + (bend + height) / 2 + contact * wrinkles;
         vertices[i + 2] = cover.width * (.5 - u) + .035 * v * Math.sin(12 * u + 5 * v) + .1 * pull
             + release * (.11 * Math.sin(6 * u + 2 * v) + .028 * Math.cos(20 * u + 6 * v));
     }
@@ -109,26 +115,17 @@ function addCloth(scene: Scene, cover: Cover, canvas: BasicMaterial) {
     const transform = new Transform(TransformType.Free);
     transform.location = [cover.x, 0, cover.z];
     transform.rotation = quat.fromEuler(quat.create(), 0, cover.yaw, 0);
-    // Use the same local box for either wall orientation. The floor target follows the fallen sheet.
     const target = new Transform(TransformType.Free);
     target.rotation = transform.rotation;
-    function area(down: boolean): BoxBounds {
-        target.scale = down ? [.58, .11, cover.width / 2] : [.09, .88, cover.width / 2];
-        const offset = vec3.transformQuat(vec3.create(), [down ? .55 : 0, down ? .11 : cover.top - .88, 0], target.rotation);
-        target.location = vec3.add(offset, offset, transform.location);
-        return getWorldBoxBounds(target);
-    }
-    const cloth = new ClothTarget(area(false), area(true));
+    target.scale = [.09, .88, cover.width / 2];
+    target.location = [cover.x, cover.top - .88, cover.z];
+    entity.addComponent(new ClothTarget(getWorldBoxBounds(target)));
     const motion = new ProceduralAnimationChannel((_, dt, time, duration) => {
         const elapsed = Math.min(time + dt, duration);
-        drape(vertices, cloth.hanging ? elapsed : duration - elapsed, cover);
+        drape(vertices, elapsed, cover);
         mesh.verticesDirty = true;
-        if (elapsed === duration) {
-            cloth.hanging = !cloth.hanging;
-            motion.pause();
-        }
+        if (elapsed === duration) motion.pause();
     }, 1.16, false);
-    entity.addComponent(cloth);
     entity.addComponent(new ProceduralAnimation([motion], entity));
     entity.addComponent(transform);
     entity.addComponent(mesh);
@@ -136,17 +133,13 @@ function addCloth(scene: Scene, cover: Cover, canvas: BasicMaterial) {
 }
 
 class ClothTarget {
-    hanging = true;
-    constructor(readonly wall: BoxBounds, readonly floor: BoxBounds) {}
+    constructor(readonly bounds: BoxBounds) {}
 }
 
 export function updateCloth(scene: Scene, camera: Transform, interact: boolean) {
     if (getHeldCubeCollider(scene)) return;
     for (const entity of scene.getEntitiesByComponent(ClothTarget)) {
-        const cloth = entity.getComponent(ClothTarget)!;
-        const motion = entity.getComponent(ProceduralAnimation)!.channels[0];
-        if (!motion.isPaused) continue;
-        const bounds = cloth.hanging ? cloth.wall : cloth.floor;
+        const { bounds } = entity.getComponent(ClothTarget)!;
         if (camera.location[0] > bounds.max[0] + 3 || camera.location[0] < bounds.min[0] - 3) continue;
         const forward = vec3.subtract(vec3.create(), camera.target, camera.location);
         vec3.normalize(forward, forward);
@@ -154,10 +147,10 @@ export function updateCloth(scene: Scene, camera: Transform, interact: boolean) 
         if (hit === undefined || scene.getEntitiesByComponent(BoxCollider).some(box =>
             getBoxHitDistance(camera.location, forward, getWorldBoxBounds(box.getComponent(Transform)!), hit) !== undefined)) continue;
         if (interact) {
-            motion.passedTime = 0;
-            motion.play();
+            entity.removeComponent(ClothTarget);
+            entity.getComponent(ProceduralAnimation)!.playAll();
             playSound("cloth");
         }
-        return cloth.hanging ? "cloth" : "hangCloth";
+        return "cloth";
     }
 }
