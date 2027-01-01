@@ -7,6 +7,7 @@ import type { MaterialConstructor } from "../Utils.ts";
 // and corresponding GPU vertex/index buffers.
 export class Mesh implements Component {
     verticesDirty = false;
+    fadeFromZ?: number;
     primitives: Map<MaterialConstructor, Primitive[]> = new Map();
 
     constructor() {}

@@ -64,6 +64,10 @@ export function _writeTransformBuffer(state: RenderState, entity: Entity) {
         state.device.queue.writeBuffer(buffer, 64, normalMatrix);
         const beam = entity.getComponent(LaserBeam);
         if (beam && !uploaded) state.device.queue.writeBuffer(buffer, 144, new Float32Array([beam.halfLength]));
+        const fadeFromZ = entity.getComponent(Mesh)?.fadeFromZ;
+        if (!uploaded && fadeFromZ !== undefined) {
+            state.device.queue.writeBuffer(buffer, 148, new Float32Array([fadeFromZ, 1]));
+        }
         const panel = entity.getComponent(SlidingDoor);
         if (panel) state.device.queue.writeBuffer(buffer, 128, panel.clipPlane(transform.location[0]));
         if (uploaded) mat4.copy(uploaded, modelMatrix);

@@ -168,6 +168,11 @@ export async function createStarterScene(onProgress?: (fraction: number) => void
     if (!scene) {
         throw Error("The exported map does not contain a playable scene.");
     }
+    // Only the surfaces behind the final door recede into darkness.
+    const exitZ = scene.getEntityByName("R09_ExitDoor")?.getComponent(Transform)?.location[2];
+    for (const entity of scene.getEntitiesByComponent(Mesh)) {
+        if (entity.name?.startsWith("R09_ExitLanding_")) entity.getComponent(Mesh)!.fadeFromZ = exitZ;
+    }
     addOverheadLight(scene);
     await textureMetal(scene);
     addDoorLinings(scene);

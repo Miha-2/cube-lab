@@ -79,6 +79,7 @@ struct VertexOutput {
     @location(3) clipDistance: f32,
     @location(4) worldTangent: vec3f,
     @location(5) beamDistance: f32,
+    @location(6) fadeDepth: f32,
 }
 
 struct Camera {
@@ -93,6 +94,8 @@ struct Model {
     normalMatrix: mat4x4f,
     clipPlane: vec4f,
     beamHalfLength: f32,
+    fadeFromZ: f32,
+    fadeEnabled: f32,
 }
 
 struct Light {
@@ -162,6 +165,7 @@ fn makeVertexOutput(localPosition: vec4f, localNormal: vec3f, tangent: vec3f, uv
     var output: VertexOutput;
     output.position = camera.projection * camera.view * worldPosition;
     output.uv = uv;
+    output.fadeDepth = (model.fadeFromZ - worldPosition.z) * model.fadeEnabled;
     output.beamDistance = -1.0;
     if (model.beamHalfLength > 0.0) {
         // Measure from the emitter in metres, even when a cube shortens the beam.
@@ -325,7 +329,8 @@ fn shade(input: VertexOutput) -> FragmentOutput {
     // Leave nearby controls clear and fade distant emissive halos with their surfaces.
     let fog = f32(effects.fog) * 0.42 * smoothstep(4.0, 24.0, length(toCamera));
     let mist = mix(color, vec3f(0.065, 0.105, 0.15), fog);
-    return FragmentOutput(vec4f(mist, base.a), vec4f(emission * (1.0 - fog), 1.0));
+    let light = 1.0 - smoothstep(0.0, 3.2, input.fadeDepth);
+    return FragmentOutput(vec4f(mist * light, base.a), vec4f(emission * (1.0 - fog) * light, 1.0));
 }
 
 @fragment
