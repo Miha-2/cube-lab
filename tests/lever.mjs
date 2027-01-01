@@ -26,6 +26,8 @@ const signal = root.getComponent(SignalState);
 const handle = scene.getEntitiesByComponent(Lever)[0].getComponent(Transform);
 const off = [...handle.rotation];
 const position = root.getComponent(Transform).location;
+const status = scene.getEntityByName('R01_FreestandingLever__FreestandingLever_Status').getComponent(Transform);
+assert(status.worldMatrix[12] < position[0] - .1, 'Indicator faces the first doorway on the west side');
 camera.location = [position[0], 1.7, position[2]+1.5];
 camera.target = [position[0], .8, position[2]];
 assert.equal(updateGame(scene, 0), 'leverOn', 'Looking at housing offers E interaction');

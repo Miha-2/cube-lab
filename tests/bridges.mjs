@@ -53,4 +53,14 @@ tick(55);
 close(camera.location[2], scene.getEntityByName('R07_FinalRoom_Continuation').getComponent(Transform).location[2]);
 close(camera.location[1], 1.7);
 close(body.location[2], carry.spawn[2]);
+// Each former ledge extended 30 cm beyond the floor. Clear the player's
+// half-width by 10 cm so even partial support from a ledge would stop the fall.
+for (const z of [-32.4, -39.6]) {
+    camera.location = [6, 1.7, z];
+    camera.target = [6, 1.7, z - 1];
+    tick(10);
+    assert(camera.location[1] < 1, 'Player caught on the pit rim');
+    tick(45);
+    close(camera.location[2], scene.getEntityByName('R07_FinalRoom_Continuation').getComponent(Transform).location[2]);
+}
 console.log('PASS: both moving platforms, rider and cargo, jumping, spike recovery.');
