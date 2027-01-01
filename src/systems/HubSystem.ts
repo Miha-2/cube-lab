@@ -37,7 +37,7 @@ type Hub = {
     fence: Transform;
     fenceBounds: BoxBounds;
     fencePlate: SignalState;
-    fenceLatch: SignalState;
+    fenceLever: SignalState;
     exit: Keypad;
     exitPlate: SignalState;
 };
@@ -129,7 +129,7 @@ export function initializeHub(scene: Scene, map: GlTF, codes: PuzzleCodes) {
         fence,
         fenceBounds: getWorldBoxBounds(mapCollider(scene, "COL_R07_FenceGate")),
         fencePlate: signal("R07_PressurePlate"),
-        fenceLatch: signal("R09_WallLever"),
+        fenceLever: signal("R09_WallLever"),
         exit: {
             ...createKeypad(scene, exit, codes.exit, "exit", createExitDisplay(scene, codes.exit)),
             symbols: signs.map(sign => sign.symbol)
@@ -146,8 +146,8 @@ function overlaps(a: BoxBounds, b: BoxBounds) {
 
 function updateCentralRoom(hub: Hub, bodies: BoxBounds[], dt: number) {
     const [x, y, z] = hub.fence.location;
-    const target = heldOpen.has(hub.fence) || hub.fencePlate.active || hub.fenceLatch.active
-        ? -hub.fenceBounds.max[1] - 0.05 : 0;
+    const target = heldOpen.has(hub.fence) || hub.fencePlate.active || hub.fenceLever.active
+        ? -hub.fenceBounds.max[1] : 0;
     if (y === target || (y < target && bodies.some(box => overlaps(box, hub.fenceBounds)))) return false;
     const step = 3 * dt;
     hub.fence.location = [x, y + Math.max(-step, Math.min(step, target - y)), z];
@@ -174,7 +174,7 @@ export function getKeypadInteractionTarget(scene: Scene) {
     if (!hub?.target) return;
     const { bounds, kind } = hub.target;
     const locked = (kind === "hub" && !hub.storage.terminal.active) || (kind === "exit" && !hub.exitPlate.active);
-    return { bounds, kind, locked, symbols: hub.target.symbols, showInput: hub.target.showInput };
+    return { bounds, kind, locked, symbols: hub.target.symbols, showInput: hub.target.terminal.active ? undefined : hub.target.showInput };
 }
 
 export function updateKeypadTarget(scene: Scene, camera: Transform) {
@@ -184,7 +184,6 @@ export function updateKeypadTarget(scene: Scene, camera: Transform) {
     if (getHeldCubeCollider(scene)) return;
     const forward = vec3.normalize(vec3.create(), vec3.subtract(vec3.create(), camera.target, camera.location));
     for (const keypad of [hub.central, hub.storage, hub.exit]) {
-        if (keypad.terminal.active) continue;
         const hit = getBoxHitDistance(camera.location, forward, keypad.bounds, 3);
         if (hit === undefined) continue;
         const blocked = scene.getEntitiesByComponent(BoxCollider).some(entity => {
@@ -201,8 +200,9 @@ export function updateKeypadTarget(scene: Scene, camera: Transform) {
 export function submitKeypadCode(scene: Scene, digits: string) {
     const hub = hubs.get(scene);
     const keypad = hub?.target;
-    if (!hub || !keypad || keypad.terminal.active || getKeypadInteractionTarget(scene)?.locked) return false;
+    if (!hub || !keypad || getKeypadInteractionTarget(scene)?.locked) return false;
     if (digits !== keypad.code) return false;
+    if (keypad.terminal.active) return true;
     setSignalActive(scene, keypad.terminal.id, true);
     keypad.showInput(digits);
     keypad.showResult?.();

@@ -21,7 +21,7 @@ export function createKeypadDialog(scene: Scene, canvas: HTMLCanvasElement, onCl
 
     function display(message = "") {
         const value = digits.map(group => (group + "  ").slice(0, width)).join("");
-        if (!unpowered) getKeypadInteractionTarget(scene)?.showInput(value);
+        if (!unpowered) getKeypadInteractionTarget(scene)?.showInput?.(value);
         slots.forEach((slot, i) => {
             parts[i].hidden = i >= digits.length;
             if (parts[i].hidden) return;

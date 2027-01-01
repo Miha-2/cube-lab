@@ -13,10 +13,6 @@ import { setSignalActive } from "./SignalSystem.ts";
 const targets = new WeakMap<Scene, Transform>();
 export function getLeverInteractionTarget(scene: Scene) { return targets.get(scene); }
 
-function isLatched(signal: SignalState) {
-    return signal.active && (signal.id === "R04_FreestandingLever" || signal.id === "R09_WallLever");
-}
-
 type LeverHousing = { version: number; boxes: Map<Entity, Transform[]> };
 const housings = new WeakMap<Scene, LeverHousing>();
 
@@ -51,7 +47,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
     let selected: SignalState | undefined;
     for (const entity of scene.getEntitiesByComponent(Lever)) {
         const signal = entity.parent?.getComponent(SignalState);
-        if (!signal || signal.source || isLatched(signal)) continue;
+        if (!signal || signal.source) continue;
         const lever = entity.getComponent(Lever)!;
         const handle = entity.getComponent(Transform)!;
         lever.offRotation ??= quat.clone(handle.rotation);
@@ -80,7 +76,7 @@ export function updateLever(scene: Scene, camera: Transform, interact: boolean) 
         lever.shownActive = signal.active;
         handle.rotation = quat.rotateZ(quat.create(), lever.offRotation, signal.active ? 70 * Math.PI / 180 : 0);
     }
-    if (!selected || isLatched(selected)) return;
+    if (!selected) return;
     if (selected.id === "R06_FreestandingLever") return selected.active ? "leverRight" : "leverLeft";
     return selected.active ? "leverOff" : "leverOn";
 }

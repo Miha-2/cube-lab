@@ -116,7 +116,8 @@ export function connectRoomWiring(map: GlTF) {
     const fence = find("R07_FenceGate");
     if (hubPlate?.translation && fence?.translation) {
         const [x, , z] = hubPlate.translation;
-        const length = z - fence.translation[2];
+        // End the lead inside the fixed socket on the near side of the floor channel.
+        const length = z - (fence.translation[2] + 0.3);
         cable("R07_PlateToFence", hubPlate, "z", x, z - length / 2, length);
     }
     const receiver = find("R07_LaserReceiver");

@@ -78,5 +78,5 @@ openDoor();
 tick();
 tick();
 assert(panels.every(open));
-assert(scene.getEntityByName('R07_FenceGate').getComponent(Transform).location[1] < -2);
+assert(scene.getEntityByName('R07_FenceGate').getComponent(Transform).location[1] <= -2);
 assert(!scene.getEntityByName('R09_WallLever').getComponent(SignalState).active);
