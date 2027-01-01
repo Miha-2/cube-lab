@@ -262,6 +262,9 @@
         .progress.indeterminate div { animation: loading 1s ease-in-out infinite alternate; }
         @keyframes loading { to { margin-left: 66%; } }
       }
+      .panel #error-title { font-size: 21px; }
+      #copy-error { flex: none; margin-left: auto; width: 36px; height: 36px; display: grid; place-items: center; }
+      #copy-status:not(:empty) { margin-top: 12px; color: var(--ice); font-size: 12px; }
       #error-details:not(:empty) { padding: 12px; margin-top: 12px; background: #101519; overflow-wrap: anywhere; color: #b6c4ce; font: 12px/1.5 var(--mono); text-transform: none; }
       @media (max-width: 440px) {
         #overlay { padding: 10px; }
@@ -420,9 +423,21 @@
       </section>
 
       <section id="error-panel" tabindex="-1" class="panel" aria-labelledby="error-title" role="alert" hidden>
-        <header><img src="./cube.svg" width="32" height="32" alt=""><h1 id="error-title">Prišlo je do napake</h1></header>
-        <p id="error-message"></p>
-        <div id="error-details"></div>
+        <header>
+          <img src="./cube.svg" width="32" height="32" alt="">
+          <h1 id="error-title">Prišlo je do napake</h1>
+          <button id="copy-error" type="button" aria-label="Kopiraj napako" title="Kopiraj napako">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2"/>
+              <path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>
+            </svg>
+          </button>
+        </header>
+        <div id="error-text">
+          <p id="error-message"></p>
+          <div id="error-details"></div>
+        </div>
+        <div id="copy-status" role="status"></div>
         <div class="actions"><button id="reload" class="primary">Poskusi znova</button></div>
       </section>
     </div>

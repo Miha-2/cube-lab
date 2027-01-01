@@ -108,6 +108,18 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
     aa.addEventListener("change", () => updateSettings({ antiAliasing: aa.value as Settings["antiAliasing"] }));
     renderSettings();
 
+    const copyStatus = element("copy-status");
+    element<HTMLButtonElement>("copy-error").onclick = async () => {
+        const message = element("error-message").textContent;
+        const details = element("error-details").textContent;
+        try {
+            await navigator.clipboard.writeText([message, details].filter(Boolean).join("\n\n"));
+            copyStatus.textContent = "Napaka kopirana.";
+        } catch {
+            window.getSelection()?.selectAllChildren(element("error-text"));
+            copyStatus.textContent = "Za kopiranje pritisni ⌘C ali Ctrl+C.";
+        }
+    };
     element<HTMLButtonElement>("reload").addEventListener("click", () => location.reload());
     restart.addEventListener("click", () => location.reload());
     playAgain.addEventListener("click", () => location.reload());
@@ -170,6 +182,7 @@ export function createOverlay(settings: Settings, onSettingsChange: (settings: S
 
         showError(error: unknown) {
             show("error");
+            copyStatus.textContent = "";
             const message = error instanceof PlayerFacingError
                 ? error.playerMessage
                 : "Med igro je prišlo do nepričakovane napake. Osveži stran in poskusi znova.";
